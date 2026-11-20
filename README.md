@@ -1,6 +1,6 @@
 # OsteoPilot
 
-OsteoPilot **0.12.2** gère la patientèle d’un cabinet unique : connexion,
+OsteoPilot **0.12.3** gère la patientèle d’un cabinet unique : connexion,
 calendrier mensuel des paiements, coordonnées administratives des patients,
 import/export CSV, utilisateurs, rôles, permissions, paramètres et historique.
 
@@ -15,9 +15,10 @@ React 19, Vite 6, Bootstrap 5, Router 7, Axios ; Express 5, MySQL/Sequelize 6,
 JWT, bcrypt, Helmet, Jest/Supertest, Vitest, ESLint/Prettier.
 Les versions exactes sont verrouillées dans les deux lockfiles.
 
-La base applicative **existante** est exclusivement `osteopilot`.
-Aucune création/réinitialisation de cette base, synchronisation Sequelize
-destructive ou test directement dessus.
+La base applicative est exclusivement `osteopilot`.
+Sa création est réservée à une nouvelle installation où elle est absente.
+Aucune réinitialisation de cette base, synchronisation Sequelize destructive
+ou test directement dessus.
 
 ## Installation PowerShell
 
@@ -51,6 +52,27 @@ Ne pas partager la sortie ni copier de secret GreenDesk. `.env` reste ignoré
 par Git ; aucun mot de passe universel dans les exemples. Traces SQL désactivées par défaut.
 
 ## Base et migrations
+
+### Nouvelle installation après un clone
+
+Installer et démarrer MySQL, puis installer les dépendances et configurer `.env`
+comme indiqué ci-dessus. Le compte MySQL doit déjà exister et disposer du droit
+CREATE sur `osteopilot`, puis des droits nécessaires aux migrations et à l’application.
+Aucun compte ni droit MySQL n’est créé automatiquement.
+
+```powershell
+npm run db:create
+```
+
+Cette commande se connecte au serveur sans sélectionner de base et crée uniquement
+`osteopilot` si elle est absente, en `utf8mb4` / `utf8mb4_unicode_ci`.
+Si elle existe déjà, la commande s’arrête avec un message sans modifier son contenu
+ni son encodage. Aucun effacement, migration ou administrateur automatique.
+Une erreur de connexion, de configuration ou de droits renvoie un code d’échec,
+sans afficher les identifiants. Poursuivre avec le diagnostic et les migrations
+ci-dessous, puis la création du premier administrateur.
+
+### Migrations et mises à jour d’une installation existante
 
 ```powershell
 npm run db:migrate:status
@@ -163,9 +185,26 @@ heure, méthode, route déclarée (avec :id), statut et durée en colonnes align
 Les statuts sont colorés dans un terminal compatible (succès en vert, redirections
 en cyan, erreurs client en jaune et erreurs serveur en rouge). Les sorties redirigées
 et NO_COLOR désactivent les couleurs. HTTP_LOGGING=false désactive ces traces.
-Pour afficher aussi la structure SQL, mettre DATABASE_LOGGING=true dans .env,
-puis redémarrer l’API. Les valeurs SQL et paramètres liés sont masqués.
-Une requête non reconnue est masquée entièrement. Aucun corps, cookie, jeton,
+Pour afficher aussi les opérations de base de données, mettre DATABASE_LOGGING=true
+dans .env, puis redémarrer l’API. Les lignes affichent l’opération en couleur,
+les catégories concernées et la durée, avec les champs modifiés, les critères,
+le tri et la pagination lorsque ces informations sont présentes. Par exemple :
+`[Base] Lecture : paiements | 2.0 ms | mode de paiement : espèces, paiements à déposer | 25 résultats maximum`.
+Les comptages sont distingués des lectures de listes. Les critères indiquent
+notamment patients non archivés, comptes actifs ou sélection par identifiant ;
+les recherches sont décrites par le champ concerné sans afficher la saisie.
+Les lectures sont en cyan clair, les ajouts et validations en vert clair, les
+modifications en jaune clair, les suppressions et annulations en rouge clair.
+Les autres textes utilisent des teintes neutres lisibles sur fond sombre.
+Les durées lentes sont mises en évidence à partir de 100 ms.
+Seuls les états prédéfinis, modes de paiement et bornes de pagination sont
+visibles. Aucun compteur de paramètres ni marqueur de masquage n’est affiché.
+Les noms de champs proviennent d’une liste connue, sans SQL brut, identifiant
+personnel, secret ou valeur de recherche affiché.
+Les couleurs sont automatiques dans les terminaux compatibles. Pour une console
+capturée compatible ANSI, FORCE_COLOR=1 permet de les activer ; NO_COLOR,
+FORCE_COLOR=0 ou TERM=dumb les désactivent.
+Une requête non reconnue porte la mention Requête non reconnue. Aucun corps, cookie, jeton,
 email, paramètre de recherche ou UUID patient n’est journalisé par les traces HTTP.
 Ces traces HTTP et SQL sont désactivées en test et en production.
 
@@ -206,10 +245,12 @@ Exemple,Fictif,,,
 
 512 Kio, 1 000 lignes, aperçu de 10 fiches, rapport par numéro de ligne.
 Nom et prénom requis ; autres valeurs vides possibles. L’import revalide tout
-dans la transaction et annule l’ensemble à la moindre erreur.
+dans la transaction et ignore les doublons déjà présents ou répétés dans le CSV.
+L’aperçu compte les fiches à créer et les doublons ignorés ; le résultat confirme
+les nombres réellement créés et ignorés. Toute autre erreur annule l’ensemble.
 Le doublon est le quadruplet nom/prénom/email/téléphone, normalisé NFKC,
 sans espaces extérieurs et en minuscules. L’adresse ne départage pas les doublons ;
-des homonymes sans coordonnées peuvent être refusés. Une fiche archivée conserve
+des homonymes sans coordonnées peuvent être ignorés. Une fiche archivée conserve
 son unicité. Aucun écrasement ou rapprochement flou.
 
 Création/import exigent Idempotency-Key : répétition identique rejouée, requête

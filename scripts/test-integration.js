@@ -6,6 +6,7 @@ import mysql from 'mysql2/promise';
 import { createEnvironment } from '../src/config/env.js';
 import { createDatabase } from '../src/core/database/database.js';
 import { migrate, checkSchema } from '../src/core/database/migrations.js';
+import { createEmptyDatabase } from '../src/core/database/create-empty-database.js';
 const databaseName = 'osteopilot_test_' + randomBytes(8).toString('hex');
 let connection;
 let db;
@@ -23,11 +24,6 @@ try {
     password: process.env.DATABASE_PASSWORD || '',
     connectTimeout: 5000,
   });
-  // Seul ce nom aléatoire interne est admis pour les opérations de création/nettoyage.
-  await connection.query(
-    'CREATE DATABASE `' + databaseName + '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci',
-  );
-  created = true;
   const env = {
     ...process.env,
     NODE_ENV: 'test',
@@ -38,11 +34,33 @@ try {
     PUBLIC_REGISTRATION_ENABLED: 'false',
     MAIL_ENABLED: 'false',
   };
-  db = createDatabase(createEnvironment(env, { databaseOnly: true }));
+  const config = createEnvironment(env, { databaseOnly: true });
+  // Seul le runner établit l’isolation pour son nom aléatoire interne.
+  process.env.TEST_DATABASE_ISOLATED = databaseName;
+  const creation = await createEmptyDatabase(config);
+  created = creation.created;
+  if (!created) throw new Error('Base de test déjà présente : arrêt sans modification.');
+  const [schemas] = await connection.execute(
+    'SELECT DEFAULT_CHARACTER_SET_NAME AS charset, DEFAULT_COLLATION_NAME AS collation FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?',
+    [databaseName],
+  );
+  const [tables] = await connection.execute(
+    'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?',
+    [databaseName],
+  );
+  if (
+    schemas[0]?.charset !== 'utf8mb4' ||
+    schemas[0]?.collation !== 'utf8mb4_unicode_ci' ||
+    tables.length !== 0
+  )
+    throw new Error('Création de base vide invalide.');
+  db = createDatabase(config);
   await migrate(db);
   await checkSchema(db);
   // Deuxième passage : aucune recréation ni écrasement des références.
   const before = await db.models.Permissions.count();
+  if ((await createEmptyDatabase(config)).created)
+    throw new Error('Une base existante ne doit pas être recréée.');
   await migrate(db);
   if ((await db.models.Permissions.count()) !== before)
     throw new Error('Migration non idempotente.');

@@ -3,10 +3,12 @@ import { useRef, useState } from 'react';
 import { api } from '../api/client.js';
 import { createRequestId } from '../api/request-id.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { useNotifications } from '../notifications/Notifications.jsx';
 import { Alert, ConfirmDialog, PageTitle, Panel, useTask } from '../components/shared.jsx';
 export default function TransferPage() {
   const { can } = useAuth();
   const task = useTask();
+  const notify = useNotifications();
   const [csv, setCsv] = useState('');
   const [fileError, setFileError] = useState('');
   const [preview, setPreview] = useState(null);
@@ -42,16 +44,18 @@ export default function TransferPage() {
       setFileError('Le fichier n’a pas pu être validé. Vérifiez le message ci-dessus.');
   };
   const commit = async () => {
-    const result = await task.run(
-      () =>
-        api.post(
-          '/patients/import',
-          { csv, fingerprint: preview.fingerprint },
-          { headers: { 'Idempotency-Key': key.current } },
-        ),
-      'Import terminé : toutes les fiches ont été créées.',
+    const result = await task.run(() =>
+      api.post(
+        '/patients/import',
+        { csv, fingerprint: preview.fingerprint },
+        { headers: { 'Idempotency-Key': key.current } },
+      ),
     );
     if (result) {
+      notify({
+        message: `Import terminé : ${result.imported} fiche${result.imported > 1 ? 's' : ''} créée${result.imported > 1 ? 's' : ''}, ${result.skipped} doublon${result.skipped > 1 ? 's' : ''} ignoré${result.skipped > 1 ? 's' : ''}.`,
+        tone: 'success',
+      });
       setCsv('');
       setPreview(null);
       setConfirm('');
@@ -88,8 +92,9 @@ export default function TransferPage() {
             </p>
             <code className="csv-columns">lastName,firstName,phone,email,address</code>
             <p className="muted">
-              Nom et prénom requis. Les autres valeurs peuvent être vides. Aucun écrasement : un
-              doublon bloque tout l’import.
+              Nom et prénom requis. Les autres valeurs peuvent être vides. Les doublons déjà
+              présents ou répétés dans le fichier sont ignorés, sans écrasement. Les autres erreurs
+              bloquent l’import.
             </p>
             <label className="field">
               <span>Fichier de patientèle</span>
@@ -109,6 +114,11 @@ export default function TransferPage() {
                 <h3>
                   Aperçu : {preview.total} ligne{preview.total > 1 ? 's' : ''}
                 </h3>
+                <p>
+                  {preview.toImport} fiche{preview.toImport > 1 ? 's' : ''} à créer,{' '}
+                  {preview.skipped} doublon{preview.skipped > 1 ? 's' : ''} ignoré
+                  {preview.skipped > 1 ? 's' : ''}.
+                </p>
                 {preview.errors.length > 0 && (
                   <Alert>
                     <ul>
@@ -127,7 +137,7 @@ export default function TransferPage() {
                     </li>
                   ))}
                 </ul>
-                <p className="muted">Aperçu limité aux 10 premières lignes.</p>
+                <p className="muted">Aperçu limité aux 10 premières fiches à créer.</p>
                 <button
                   className="btn btn-outline-success"
                   disabled={!preview.valid || task.busy}
@@ -170,7 +180,7 @@ export default function TransferPage() {
           onConfirm={confirm === 'import' ? commit : exportFile}
         >
           {confirm === 'import'
-            ? 'Toutes les lignes seront créées ensemble. Toute erreur annule l’import.'
+            ? 'Les nouvelles fiches seront créées ensemble. Les doublons seront ignorés. Toute autre erreur annule l’import.'
             : 'Vous êtes responsable de la conservation sécurisée du fichier téléchargé.'}
         </ConfirmDialog>
       )}

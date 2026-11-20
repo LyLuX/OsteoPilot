@@ -19,6 +19,8 @@ const preview = {
   properties: {
     valid: { type: 'boolean' },
     total: { type: 'integer' },
+    toImport: { type: 'integer', minimum: 0, description: 'Nombre de nouvelles fiches à créer.' },
+    skipped: { type: 'integer', minimum: 0, description: 'Nombre de lignes en doublon ignorées.' },
     fingerprint: { type: 'string' },
     errors: {
       type: 'array',
@@ -86,8 +88,7 @@ export function responseSchema(action) {
   if (action === 'paymentMethodUpdate') return ref('PaymentMethodsSettings');
   if (action.startsWith('settings')) return ref('Settings');
   if (action === 'importPreview') return preview;
-  if (action === 'importConfirm')
-    return { type: 'object', properties: { imported: { type: 'integer' } } };
+  if (action === 'importConfirm') return ref('PatientImportResult');
   if (action === 'permissionsUpdate')
     return {
       type: 'object',
@@ -198,6 +199,12 @@ for (const route of routes) {
   paths[path][route.method] = {
     operationId: route.action,
     summary: route.summary,
+    ...(route.action === 'rolesList'
+      ? {
+          description:
+            'Tri global avant pagination : nombre de permissions décroissant, puis date de création et UUID croissants en cas d’égalité.',
+        }
+      : {}),
     'x-permission': route.permission || null,
     ...(['paymentDepositHistory', 'paymentDepositSlip', 'paymentDepositSlipDelete'].includes(
       route.action,

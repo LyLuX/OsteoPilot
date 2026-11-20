@@ -2,7 +2,12 @@ import { performance } from 'node:perf_hooks';
 import { STATUS_CODES } from 'node:http';
 
 export function supportsLogColor(output = process.stdout, environment = process.env) {
-  return Boolean(output.isTTY && !('NO_COLOR' in environment) && environment.TERM !== 'dumb');
+  return Boolean(
+    !('NO_COLOR' in environment) &&
+    environment.FORCE_COLOR !== '0' &&
+    environment.TERM !== 'dumb' &&
+    (output.isTTY || ['', '1', '2', '3', 'true'].includes(environment.FORCE_COLOR)),
+  );
 }
 
 export function formatHttpLog(

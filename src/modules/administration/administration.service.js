@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { RoleRepository } from '../roles/role.repository.js';
 import { tariffInput, tariffUpdateInput, publicTariffs } from './tariffs.js';
 import { calendarSettingsInput } from './calendar-settings.js';
 import { paymentMethodChangeInput, paymentMethodCodes } from './payment-methods.js';
@@ -61,6 +62,7 @@ export class AdministrationService {
     this.db = db;
     this.auth = auth;
     this.settingsRepository = new SettingsRepository(db);
+    this.roleRepository = new RoleRepository(db);
   }
   async list(kind, query) {
     query = parse(listInput, query);
@@ -68,19 +70,20 @@ export class AdministrationService {
     const include =
       kind === 'Users'
         ? [{ model: this.db.models.Roles, include: [this.db.models.Permissions] }]
-        : kind === 'Roles'
-          ? [this.db.models.Permissions]
-          : [];
-    const result = await model.findAndCountAll({
-      include,
-      distinct: true,
-      limit: query.limit,
-      offset: (query.page - 1) * query.limit,
-      order: [
-        ['createdAt', 'ASC'],
-        ['id', 'ASC'],
-      ],
-    });
+        : [];
+    const result =
+      kind === 'Roles'
+        ? await this.roleRepository.list(query)
+        : await model.findAndCountAll({
+            include,
+            distinct: true,
+            limit: query.limit,
+            offset: (query.page - 1) * query.limit,
+            order: [
+              ['createdAt', 'ASC'],
+              ['id', 'ASC'],
+            ],
+          });
     return pageResult(result, query, (row) =>
       kind === 'Users'
         ? publicUser(row)

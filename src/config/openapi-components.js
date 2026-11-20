@@ -3,6 +3,17 @@ import { paymentMethodCodes } from '../modules/administration/payment-methods.js
 export const components = {
   securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: 'osteopilot.access' } },
   schemas: {
+    PatientImportResult: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['imported', 'skipped'],
+      description:
+        'Doublons existants (même archivés) ou répétés dans le CSV ignorés sans écrasement. Revalidation transactionnelle à la confirmation ; toute autre erreur annule les créations.',
+      properties: {
+        imported: { type: 'integer', minimum: 0, maximum: 1000 },
+        skipped: { type: 'integer', minimum: 0, maximum: 1000 },
+      },
+    },
     Error: {
       type: 'object',
       required: ['success', 'error'],
@@ -308,6 +319,8 @@ export const components = {
     },
     Role: {
       type: 'object',
+      description:
+        'Rôle et permissions attribuées ; GET /roles trie par nombre de permissionIds décroissant avant pagination.',
       properties: {
         id: { type: 'string', format: 'uuid' },
         name: { type: 'string' },

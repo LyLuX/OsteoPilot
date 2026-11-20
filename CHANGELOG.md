@@ -2,6 +2,31 @@
 
 ## Non publié
 
+## 0.12.3 - 2026-11-20
+
+- [PATCH] L’import de patients ignore les doublons déjà présents, même archivés,
+  ou répétés dans le CSV sans bloquer les nouvelles fiches ni écraser l’existant.
+  L’aperçu et le résultat indiquent les nombres de fiches créées et de doublons
+  ignorés ; les autres erreurs conservent l’annulation de l’ensemble de l’import.
+
+- [PATCH] La commande npm run git:update met à jour la branche locale depuis
+  sa branche distante associée avec git pull --ff-only, sans fusion automatique
+  lorsque les historiques ont divergé.
+
+- [PATCH] La commande db:create prépare une base MySQL vide après un clone,
+  sans modifier une base déjà présente. La procédure d’installation précise
+  les droits requis et les étapes de migration et de création de l’administrateur.
+
+- [PATCH] Les traces de base de données utilisent des couleurs claires et
+  expliquent l’action, les critères, champs modifiés, tris et résultats demandés.
+  Les états et modes de paiement sont lisibles ; les comptages sont distingués
+  des lectures. Aucun compteur de paramètres ni marqueur de masquage n’est affiché.
+  FORCE_COLOR permet les couleurs dans les consoles capturées compatibles,
+  sans SQL brut ni données personnelles dans les traces.
+
+- [PATCH] Les rôles sont triés par nombre de permissions décroissant avant
+  pagination, puis par date de création et UUID croissants en cas d’égalité.
+
 ## 0.12.2 - 2026-11-08
 
 - [PATCH] Les cartes des tarifs sont affichées trois par ligne sur grand écran.

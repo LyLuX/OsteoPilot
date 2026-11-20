@@ -192,7 +192,7 @@ test('deux mises à jour concurrentes : une seule version acceptée', async () =
   expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   expect(results.find((r) => r.status === 'rejected').reason.status).toBe(409);
 });
-test('import : validation puis tout ou rien, doublons et rejeu', async () => {
+test('import : doublons ignorés, fichier entièrement connu et rejeu', async () => {
   const source = csv();
   const preview = await patients.preview(source);
   expect(preview.valid).toBe(true);
@@ -204,14 +204,113 @@ test('import : validation puis tout ou rien, doublons et rejeu', async () => {
     preview.fingerprint,
     key,
   );
-  expect(result.imported).toBe(1);
+  expect(result).toEqual({ imported: 1, skipped: 0 });
   expect(
     await patients.import(session.token, session.csrfToken, source, preview.fingerprint, key),
   ).toEqual(result);
-  expect((await patients.preview(source)).valid).toBe(false);
+  expect(await patients.preview(source)).toMatchObject({
+    valid: true,
+    total: 1,
+    toImport: 0,
+    skipped: 1,
+    errors: [],
+    patients: [],
+  });
+  const before = await db.models.Patients.count();
+  expect(
+    await patients.import(
+      session.token,
+      session.csrfToken,
+      source,
+      preview.fingerprint,
+      randomUUID(),
+    ),
+  ).toEqual({ imported: 0, skipped: 1 });
+  expect(await db.models.Patients.count()).toBe(before);
+});
+test('import HTTP : doublons normalisés, archivés et internes ignorés sans écrasement', async () => {
+  const values = input();
+  const existing = await patients.create(session.token, session.csrfToken, values, randomUUID());
+  await patients.setActive(session.token, session.csrfToken, existing.id, {
+    active: false,
+    version: 1,
+  });
+  const fresh = 'Nouveau ' + randomUUID();
+  const source =
+    'lastName,firstName,phone,email,address\n' +
+    `" ${values.lastName.toUpperCase()} ",FICTIF,,,Adresse à ignorer\n` +
+    `"${fresh}",Fictif,,,Première adresse\n` +
+    `"${fresh.toUpperCase()}",FICTIF,,,Autre adresse\n`;
+  const before = await snapshot();
+  const preview = await request(app)
+    .post('/api/v1/patients/import/preview')
+    .set('Cookie', 'osteopilot.access=' + session.token)
+    .set('Origin', config.publicUrl)
+    .set('X-CSRF-Token', session.csrfToken)
+    .send({ csv: source });
+  expect(preview.status).toBe(200);
+  expect(preview.body.data).toMatchObject({
+    valid: true,
+    total: 3,
+    toImport: 1,
+    skipped: 2,
+    errors: [],
+  });
+  expect(preview.body.data.preview).toHaveLength(1);
+  expect(preview.body.data).not.toHaveProperty('patients');
+  expect(JSON.stringify(preview.body.data)).not.toContain('duplicateKey');
+  const result = await patients.import(
+    session.token,
+    session.csrfToken,
+    source,
+    preview.body.data.fingerprint,
+    randomUUID(),
+  );
+  expect(result).toEqual({ imported: 1, skipped: 2 });
+  expect(await db.models.Patients.count()).toBe(before.Patients + 1);
+  expect(await patients.get(existing.id)).toMatchObject({
+    address: '',
+    archived: true,
+    version: 2,
+  });
+  expect(await db.models.Patients.findOne({ where: { lastName: fresh } })).toMatchObject({
+    address: 'Première adresse',
+  });
+  const audit = await db.models.AuditLogs.findOne({
+    where: { action: 'patients.import' },
+    order: [['createdAt', 'DESC']],
+  });
+  expect(audit.count).toBe(1);
+});
+test('import : doublon apparu après aperçu et imports concurrents revalidés', async () => {
+  const source = csv();
+  const preview = await patients.preview(source);
+  expect(preview.toImport).toBe(1);
+  const before = await db.models.Patients.count();
+  const results = await Promise.all(
+    [1, 2].map(() =>
+      patients.import(session.token, session.csrfToken, source, preview.fingerprint, randomUUID()),
+    ),
+  );
+  expect(results).toEqual(
+    expect.arrayContaining([
+      { imported: 1, skipped: 0 },
+      { imported: 0, skipped: 1 },
+    ]),
+  );
+  expect(await db.models.Patients.count()).toBe(before + 1);
+});
+test('import : erreur de champ bloquante même avec des doublons ignorés', async () => {
+  const row = csv();
+  const source = row + row.split('\n')[1] + '\nInvalide,,,,\n';
+  const preview = await patients.preview(source);
+  expect(preview).toMatchObject({ valid: false, total: 3, toImport: 1, skipped: 1 });
+  expect(preview.errors).toEqual([{ line: 4, fields: ['firstName'] }]);
+  const before = await snapshot();
   await expect(
     patients.import(session.token, session.csrfToken, source, preview.fingerprint, randomUUID()),
   ).rejects.toMatchObject({ status: 422 });
+  expect(await snapshot()).toEqual(before);
 });
 test('échec audit import après plusieurs créations : toutes les lignes annulées', async () => {
   const source = csv() + '"Autre ' + randomUUID() + '",Fictif,,,\n';
@@ -2774,6 +2873,59 @@ test('migration 009 : récupération explicite des anciens lots complets, repris
       raw: true,
     }),
   ).toEqual(before);
+});
+
+test('rôles : tri global par permissions décroissantes, égalités stables et pagination sans doublons', async () => {
+  const perms = await db.models.Permissions.findAll({ limit: 4, order: [['id', 'ASC']] });
+  const roles = [];
+  for (const count of [0, 1, 3, 1]) {
+    const role = await administration.saveRole(session.token, session.csrfToken, null, {
+      name: 'TRI-' + randomUUID(),
+    });
+    await administration.setPermissions(session.token, session.csrfToken, role.id, {
+      permissionIds: perms.slice(0, count).map((p) => p.id),
+    });
+    roles.push(role);
+  }
+  await withTransaction(db, async (transaction) => {
+    for (const role of roles) {
+      await db.models.Roles.update(
+        { createdAt: new Date('2000-01-01T00:00:00Z') },
+        { where: { id: role.id }, transaction },
+      );
+    }
+  });
+  const verify = async () => {
+    const rows = await db.models.Roles.findAll({ include: [db.models.Permissions] });
+    const expected = rows.sort(
+      (a, b) =>
+        b.Permissions.length - a.Permissions.length ||
+        a.createdAt - b.createdAt ||
+        a.id.localeCompare(b.id),
+    );
+    const actual = [];
+    for (let page = 1; page <= Math.ceil(rows.length / 2); page++) {
+      const response = await request(app)
+        .get('/api/v1/roles')
+        .query({ page, limit: 2 })
+        .set('Cookie', 'osteopilot.access=' + session.token);
+      expect(response.status).toBe(200);
+      expect(response.body.data.pagination.total).toBe(rows.length);
+      actual.push(...response.body.data.items);
+    }
+    expect(actual.map((r) => r.id)).toEqual(expected.map((r) => r.id));
+    for (const role of actual) {
+      expect(Object.keys(role).sort()).toEqual(['id', 'name', 'permissionIds', 'system']);
+      expect(role.permissionIds).toHaveLength(
+        rows.find((r) => r.id === role.id).Permissions.length,
+      );
+    }
+  };
+  await verify();
+  await administration.setPermissions(session.token, session.csrfToken, roles[0].id, {
+    permissionIds: perms.map((p) => p.id),
+  });
+  await verify();
 });
 
 test('down/up des dix migrations : colonnes, données conservées, permissions et reconstruction complète', async () => {

@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { Op } from 'sequelize';
 import { assert } from '../../core/errors.js';
 import { parse, pageResult } from '../../core/validation.js';
 import { recordAudit } from '../audit/audit.service.js';
@@ -143,27 +142,26 @@ export class PatientService {
     const parsed = parseCsv(csv);
     const seen = new Set();
     const keys = parsed.patients.filter(Boolean).map(duplicateKey);
-    const existing = await this.db.models.Patients.findAll({
-      where: { duplicateKey: { [Op.in]: keys } },
-      attributes: ['duplicateKey'],
-      transaction,
-    });
+    const existing = await this.repository.findDuplicateKeys(keys, transaction);
     const known = new Set(existing.map((p) => p.duplicateKey));
-    parsed.patients.forEach((p, i) => {
-      if (!p) return;
+    let skipped = 0;
+    const patients = parsed.patients.filter((p) => {
+      if (!p) return false;
       const key = duplicateKey(p);
-      if (seen.has(key) || known.has(key))
-        parsed.errors.push({
-          line: i + 2,
-          fields: [],
-          reason: 'Doublon : aucun écrasement autorisé.',
-        });
+      if (seen.has(key) || known.has(key)) {
+        skipped += 1;
+        return false;
+      }
       seen.add(key);
+      return true;
     });
     return {
-      ...parsed,
+      patients,
+      errors: parsed.errors,
       valid: parsed.errors.length === 0,
       total: parsed.patients.length,
+      toImport: patients.length,
+      skipped,
       fingerprint: digest(csv),
     };
   }
@@ -181,11 +179,11 @@ export class PatientService {
             actorId: ctx.user.id,
             action: 'patients.import',
             entity: 'patient',
-            count: preview.total,
+            count: preview.toImport,
           },
           tx,
         );
-        return { imported: preview.total };
+        return { imported: preview.toImport, skipped: preview.skipped };
       }),
     );
   }

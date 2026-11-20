@@ -31,6 +31,13 @@ export class PatientRepository {
     requireTransaction(transaction);
     return this.model.create(values, { transaction });
   }
+  findDuplicateKeys(keys, transaction) {
+    return this.model.findAll({
+      where: { duplicateKey: { [Op.in]: keys } },
+      attributes: ['duplicateKey'],
+      transaction,
+    });
+  }
   update(row, values, transaction) {
     requireTransaction(transaction);
     return row.update(values, { transaction });

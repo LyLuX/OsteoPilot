@@ -253,7 +253,7 @@ export const routes = [
     idempotent: true,
     status: 201,
     action: 'importConfirm',
-    summary: 'Importer atomiquement sans écrasement',
+    summary: 'Importer atomiquement en ignorant les doublons, sans écrasement',
   },
   {
     method: 'post',
@@ -300,7 +300,10 @@ export const routes = [
     permission: kind + '.read',
     query: listInput,
     action: kind + 'List',
-    summary: 'Lister : ' + kind,
+    summary:
+      kind === 'roles'
+        ? 'Lister les rôles par nombre de permissions décroissant'
+        : 'Lister : ' + kind,
   })),
   {
     method: 'post',

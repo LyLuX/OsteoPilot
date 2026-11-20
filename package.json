@@ -1,12 +1,13 @@
 {
   "name": "osteopilot-backend",
-  "version": "0.12.2",
+  "version": "0.12.3",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "git:update": "git pull --ff-only",
     "dev": "node --watch src/server.js",
     "dev:lan": "npm run dev:lan --prefix frontend",
     "start": "node src/server.js",
@@ -16,6 +17,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "docs:check": "node scripts/check-docs.js",
+    "db:create": "node scripts/create-database.js",
     "db:migrate:status": "node scripts/database.js status",
     "db:migrate": "node scripts/database.js migrate",
     "db:migrate:undo": "node scripts/database.js undo",

@@ -55,6 +55,8 @@ export function createControllers({ auth, patients, administration, payments }) 
       return {
         valid: result.valid,
         total: result.total,
+        toImport: result.toImport,
+        skipped: result.skipped,
         fingerprint: result.fingerprint,
         errors: result.errors,
         preview: result.patients.slice(0, 10),
