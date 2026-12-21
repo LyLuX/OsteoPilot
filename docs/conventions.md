@@ -109,6 +109,26 @@ coder de couleurs ponctuelles dans les pages.
 
 ## Filtres de listes
 
+L’historique affiche des libellés français, le nom actuel de l’utilisateur et la
+portée de l’opération. Les UUID et codes restent sous « Références techniques ».
+GET /history/options exige history.read et fournit les utilisateurs, actions et
+catégories présents dans tout le journal, indépendamment des filtres et des pages.
+Les noms sont projetés à la lecture, sans enrichir les audits persistés ni exposer
+les emails ou des fiches patients. actorId=anonymous filtre les actions sans
+utilisateur connecté ; un utilisateur indisponible conserve sa référence UUID.
+Les filtres hors dates sont des listes déroulantes. Tous les filtres, dates comprises,
+s’appliquent au changement et reviennent à la page 1, sans bouton Filtrer.
+Effacer suit les champs dans le panneau et réinitialise la recherche. Une période
+inversée affiche une erreur de champ sans requête ; sa correction relance la lecture.
+
+Tout FormControl de type date utilise le calendrier partagé DatePicker, adapté
+de GreenDesk : calendrier flottant, mois/année, semaine du lundi au dimanche,
+navigation clavier, Échap, retour du focus et bornes min/max. Le champ conserve
+la saisie et la validation natives, avec le sélecteur visuel du navigateur masqué.
+Le calendrier utilise les variables OsteoPilot et tient dans la fenêtre à 320 px.
+Aujourd’hui correspond au jour courant Europe/Paris ; le filtre d’historique
+conserve ses bornes UTC.
+
 Réutiliser FilterPanel (adapté du composant GreenDesk) pour les filtres : un
 champ de recherche et cinq autres champs au maximum, champs libellés, contrôles
 Bootstrap et erreurs via FormControl. Sur mobile, le panneau est dépliable au
@@ -159,7 +179,8 @@ ISO, avec son année ISO aux changements d’année. La vue annuelle présente d
 cumuls mensuels. Les changements de vue ou de période synchronisent le panneau de paiements avec
 la case sélectionnée : un jour en semaine/mois et un mois en année. Masquer les
 anciens montants et listes dès que la requête change, jusqu’à sa réponse.
-Le bouton de retour à la période complète conserve la sélection et remet la page à 1.
+Le sélecteur de date des vues Semaine et Mois conserve la vue active.
+« Afficher ce mois » sélectionne le premier jour du mois choisi.
 Les lectures acceptent un jour seul ou un intervalle inclusif borné à 366 jours.
 Afficher uniquement les moyens acceptés dans les cases et la légende. Les anciens
 moyens désactivés restent inclus dans le total et regroupés sous « Autres » dans

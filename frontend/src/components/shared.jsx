@@ -24,6 +24,7 @@ export function Field({ label, name, value, onChange, type = 'text', required = 
       </label>
       <FormControl
         {...props}
+        {...(type === 'date' ? { label } : {})}
         id={id}
         name={name}
         value={value ?? ''}
@@ -174,10 +175,14 @@ export function PageTitle({ eyebrow, title, children }) {
   }, [eyebrow, setHeading]);
   if (setHeading && !title && !children) return null;
   return (
-    <header className={'page-heading' + (title ? '' : ' page-heading-inline')}>
+    <header
+      className={
+        'page-heading d-flex justify-content-between mb-3' + (title ? '' : ' page-heading-inline')
+      }
+    >
       <div>
         {!setHeading && <p className="eyebrow">{eyebrow}</p>}
-        {title && <h1>{title}</h1>}
+        {title && <h1 className="mb-0">{title}</h1>}
       </div>
       {children}
     </header>

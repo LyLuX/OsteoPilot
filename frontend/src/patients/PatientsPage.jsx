@@ -43,12 +43,14 @@ export default function PatientsPage() {
     <>
       <PageTitle eyebrow="Gestion patientèle" title="Patientèle">
         {can('patients.create') && (
-          <Link className="btn btn-outline-success" to="/patients/new">
+          <Link className="btn btn-outline-success mobile-action" to="/patients/new">
             + Créer un patient
           </Link>
         )}
       </PageTitle>
       <FilterPanel
+        className="patient-filters"
+        keepSearchVisible
         errors={resource.fieldErrors}
         fields={[
           {
@@ -58,7 +60,7 @@ export default function PatientsPage() {
             value: search,
             onChange: setSearch,
             maxLength: 100,
-            placeholder: 'Nom, prénom, email ou téléphone',
+            placeholder: 'Rechercher un patient',
           },
           {
             name: 'archived',
@@ -109,7 +111,7 @@ export default function PatientsPage() {
           },
         ]}
       />
-      <Panel>
+      <Panel className="patient-results">
         <ResourceState resource={resource} />
         {!resource.loading && resource.data?.items.length === 0 && (
           <div className="empty-state">
@@ -118,59 +120,100 @@ export default function PatientsPage() {
           </div>
         )}
         {resource.data?.items.length > 0 && (
-          <table className="data-table">
-            <caption className="visually-hidden">Patients du cabinet</caption>
-            <thead>
-              <tr>
-                <th>Patient</th>
-                <th>Téléphone</th>
-                <th>Email</th>
-                <th>Statut</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {resource.data.items.map((p) => (
-                <tr key={p.id}>
-                  <td data-label="Patient">
-                    <strong>
-                      {p.lastName} {p.firstName}
-                    </strong>
-                  </td>
-                  <td data-label="Téléphone">{p.phone || '—'}</td>
-                  <td data-label="Email">{p.email || '—'}</td>
-                  <td data-label="Statut">
-                    <span className={'status-badge' + (p.archived ? ' inactive' : '')}>
-                      {p.archived ? 'Inactif' : 'Actif'}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="patient-actions">
-                      <Link className="btn btn-outline-info" to={'/patients/' + p.id}>
-                        Ouvrir
-                      </Link>
-                      {can('patients.archive') && (
-                        <button
-                          type="button"
-                          className={'btn btn-outline-' + (p.archived ? 'success' : 'danger')}
-                          disabled={task.busy}
-                          onClick={() => setSelected(p)}
-                          aria-label={
-                            (p.archived ? 'Activer ' : 'Désactiver ') +
-                            p.lastName +
-                            ' ' +
-                            p.firstName
-                          }
-                        >
-                          {p.archived ? 'Activer' : 'Désactiver'}
-                        </button>
-                      )}
-                    </div>
-                  </td>
+          <>
+            <div className="patient-count d-flex d-sm-none justify-content-between text-body-secondary small pb-2 border-bottom">
+              <span>
+                {resource.data.pagination.total} patient
+                {resource.data.pagination.total > 1 ? 's' : ''}
+              </span>
+              <span>
+                {{ lastName: 'Nom', firstName: 'Prénom', createdAt: 'Création' }[sort]}{' '}
+                {sort === 'createdAt'
+                  ? direction === 'ASC'
+                    ? '↑'
+                    : '↓'
+                  : direction === 'ASC'
+                    ? 'A–Z'
+                    : 'Z–A'}
+              </span>
+            </div>
+            <table className="data-table patient-table">
+              <caption className="visually-hidden">Patients du cabinet</caption>
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Téléphone</th>
+                  <th>Email</th>
+                  <th>Statut</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {resource.data.items.map((p) => (
+                  <tr key={p.id}>
+                    <td data-label="Patient">
+                      <label className="patient-toggle d-sm-none">
+                        <input
+                          type="checkbox"
+                          className="visually-hidden"
+                          aria-label={'Détails de ' + p.lastName + ' ' + p.firstName}
+                        />
+                        <span className="nav-chevron" aria-hidden="true" />
+                      </label>
+                      <div className="d-flex align-items-center gap-2">
+                        <span
+                          className={
+                            'avatar d-grid rounded-circle ' +
+                            (p.archived ? 'tone-danger' : 'tone-success')
+                          }
+                          aria-hidden="true"
+                        >
+                          {p.firstName?.[0]}
+                          {p.lastName?.[0]}
+                        </span>
+                        <div className="patient-name">
+                          <strong>
+                            {p.lastName} {p.firstName}
+                          </strong>
+                          <span className="d-block d-sm-none muted small">{p.phone || '—'}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label="Téléphone">{p.phone || '—'}</td>
+                    <td data-label="Email">{p.email || '—'}</td>
+                    <td data-label="Statut">
+                      <span className={'status-badge' + (p.archived ? ' inactive' : '')}>
+                        {p.archived ? 'Inactif' : 'Actif'}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="d-flex flex-wrap gap-2">
+                        <Link className="btn btn-outline-info" to={'/patients/' + p.id}>
+                          Ouvrir
+                        </Link>
+                        {can('patients.archive') && (
+                          <button
+                            type="button"
+                            className={'btn btn-outline-' + (p.archived ? 'success' : 'danger')}
+                            disabled={task.busy}
+                            onClick={() => setSelected(p)}
+                            aria-label={
+                              (p.archived ? 'Activer ' : 'Désactiver ') +
+                              p.lastName +
+                              ' ' +
+                              p.firstName
+                            }
+                          >
+                            {p.archived ? 'Activer' : 'Désactiver'}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
         <Pagination
           data={resource.data?.pagination}

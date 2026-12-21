@@ -104,7 +104,7 @@ async function choosePatient(dialog) {
   await userEvent.click(within(dialog).getByRole('option', { name: 'Exemple Fictif' }));
 }
 async function openPayment() {
-  const button = await screen.findByRole('button', { name: 'Enregistrer un paiement' });
+  const button = await screen.findByRole('button', { name: 'Ajouter un paiement' });
   await waitFor(() => expect(button).toBeEnabled());
   await userEvent.click(button);
   return screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
@@ -164,7 +164,9 @@ test('modale : patient obligatoire, montant en centimes et actualisation calendr
     within(dialog).queryByRole('searchbox', { name: 'Rechercher un patient' }),
   ).not.toBeInTheDocument();
   expect(mocks.get).toHaveBeenCalledWith('/payments/patients', { page: 1, limit: 100 });
-  expect(within(dialog).getByLabelText(/Date du paiement/)).toHaveValue('2026-10-29');
+  expect(within(dialog).getByLabelText(/Date du paiement/, { selector: 'input' })).toHaveValue(
+    '2026-10-29',
+  );
   expect(within(dialog).queryByRole('option', { name: 'Chèque' })).not.toBeInTheDocument();
   await choosePatient(dialog);
   await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Tarif *' }), 'adult');
@@ -228,7 +230,7 @@ test('paiement refusé : formulaire conservé, erreur de champ et reprise avec l
 test('droits : configuration minimale seule, sans requêtes de paiements ni montants ni création', async () => {
   mocks.can.mockImplementation((permission) => permission === 'dashboard.read');
   await show();
-  expect(screen.queryByRole('button', { name: 'Enregistrer un paiement' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Ajouter un paiement' })).not.toBeInTheDocument();
   expect(
     screen.getByText('Vous ne disposez pas du droit de consulter les paiements.'),
   ).toBeInTheDocument();
@@ -255,25 +257,17 @@ test('vues semaine et année : périodes, cumuls mensuels et détails du panneau
     { id: 'c', date: '2026-11-01', method: 'cash', amountCents: 303 },
   ];
   await show();
+  expect(screen.queryByRole('button', { name: 'Tout le mois' })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Semaine', exact: true }));
   expect(
     screen.getByRole('group', { name: 'Calendrier hebdomadaire' }).querySelectorAll('button'),
   ).toHaveLength(7);
   expect(screen.getByRole('heading', { name: 'Semaine 44 · 2026' })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Toute la semaine' }));
-  await waitFor(() =>
-    expect(mocks.get).toHaveBeenCalledWith('/payments', {
-      from: '2026-10-26',
-      to: '2026-11-01',
-      page: 1,
-      limit: 5,
-    }),
-  );
-  expect(await screen.findByText(/Total : 6,06/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Toute la semaine' })).not.toBeInTheDocument();
+  expect(await screen.findByText(/Total : 1,01/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'vendredi 30 octobre 2026' }));
   expect(await screen.findByRole('list', { name: 'Paiements du jour' })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Toute la semaine' }));
-  expect(await screen.findByRole('list', { name: 'Paiements de la période' })).toBeInTheDocument();
+  expect(await screen.findByText(/Total : 2,02/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Année', exact: true }));
   const annual = screen.getByRole('group', { name: 'Calendrier annuel' });
   expect(within(annual).getAllByRole('button')).toHaveLength(12);
@@ -294,7 +288,8 @@ test('vues semaine et année : périodes, cumuls mensuels et détails du panneau
       limit: 5,
     }),
   );
-  expect(screen.getByRole('button', { name: 'Toute l’année' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Toute l’année' })).not.toBeInTheDocument();
+  expect(await screen.findByRole('list', { name: 'Paiements de la période' })).toBeInTheDocument();
   fireEvent.keyDown(october, { key: 'ArrowRight' });
   expect(within(annual).getByRole('button', { name: 'novembre 2026' })).toHaveAttribute(
     'aria-pressed',
@@ -532,7 +527,7 @@ test('dashboard sans permission de suppression : aucune commande rouge de paieme
 
 test('date future : bouton du dashboard inactif, retour au jour courant autorisé', async () => {
   await show();
-  const create = await screen.findByRole('button', { name: 'Enregistrer un paiement' });
+  const create = await screen.findByRole('button', { name: 'Ajouter un paiement' });
   await waitFor(() => expect(create).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'vendredi 30 octobre 2026' }));
   expect(create).toBeDisabled();
@@ -546,7 +541,7 @@ test('modale : date limitée à aujourd’hui, validation Bootstrap et enregistr
   await show();
   const dialog = await openPayment();
   await patientReady(dialog);
-  const date = within(dialog).getByLabelText(/Date du paiement/);
+  const date = within(dialog).getByLabelText(/Date du paiement/, { selector: 'input' });
   const save = within(dialog).getByRole('button', { name: 'Enregistrer le paiement' });
   expect(date).toHaveAttribute('max', '2026-10-29');
   await choosePatient(dialog);
@@ -615,3 +610,59 @@ test('catalogue indisponible ou vide : enregistrement impossible', async () => {
   await within(dialog).findByText('Aucun tarif configuré. Ajoutez un tarif dans le paramétrage.');
   expect(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' })).toBeDisabled();
 });
+
+test('mobile : semaine compacte, passage au mois et retour à la semaine au clavier', async () => {
+  vi.stubGlobal('matchMedia', (query) => ({ matches: query.includes('max-width') }));
+  try {
+    await show();
+    const week = screen.getByRole('group', { name: 'Calendrier hebdomadaire' });
+    expect(within(week).getAllByRole('button')).toHaveLength(7);
+    fireEvent.keyDown(within(week).getByRole('button', { name: 'jeudi 29 octobre 2026' }), {
+      key: 'ArrowDown',
+    });
+    expect(await screen.findByRole('button', { name: 'jeudi 5 novembre 2026' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: /Options du calendrier/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mois' }));
+    expect(screen.getByRole('group', { name: 'Calendrier mensuel' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Semaine' }));
+    expect(screen.getByRole('group', { name: 'Calendrier hebdomadaire' })).toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test.each(['week', 'month'])(
+  'accès direct en vue %s : jour précis puis mois, sans quitter la vue',
+  async (mode) => {
+    defaultView = mode;
+    await show();
+    const user = userEvent.setup();
+    const name = 'Choisir un jour ou un mois';
+    const trigger = screen.getByRole('button', { name });
+    const picker = () => within(screen.getByRole('region', { name }));
+    await user.click(trigger);
+    await user.selectOptions(picker().getByRole('combobox', { name: 'Année' }), '2024');
+    await user.selectOptions(picker().getByRole('combobox', { name: 'Mois' }), '1');
+    await user.click(picker().getByRole('button', { name: 'jeudi 29 février 2024' }));
+    expect(trigger).toHaveFocus();
+    expect(mocks.get).toHaveBeenCalledWith('/payments', { date: '2024-02-29', page: 1, limit: 5 });
+    await user.click(trigger);
+    await user.selectOptions(picker().getByRole('combobox', { name: 'Mois' }), '11');
+    await user.click(picker().getByRole('button', { name: 'Afficher ce mois' }));
+    expect(
+      screen.getByRole('button', { name: mode === 'week' ? 'Semaine' : 'Mois' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'dimanche 1 décembre 2024' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(mocks.get).toHaveBeenCalledWith('/payments', { date: '2024-12-01', page: 1, limit: 5 });
+    await user.click(trigger);
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole('region', { name })).not.toBeInTheDocument();
+  },
+);

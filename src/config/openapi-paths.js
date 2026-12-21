@@ -16,6 +16,8 @@ const session = {
 };
 const preview = {
   type: 'object',
+  description:
+    'Noms en majuscules, prénoms avec leur première lettre en majuscule et le reste en minuscules, accents conservés. Mise en forme appliquée avant détection des doublons et revérification des longueurs.',
   properties: {
     valid: { type: 'boolean' },
     total: { type: 'integer' },
@@ -35,20 +37,21 @@ const preview = {
     },
     preview: {
       type: 'array',
-      maxItems: 10,
-      items: {
-        type: ['object', 'null'],
-        properties: Object.fromEntries(
-          ['firstName', 'lastName', 'phone', 'email', 'address'].map((p) => [
-            p,
-            { type: 'string' },
-          ]),
-        ),
-      },
+      maxItems: 1000,
+      description: 'Toutes les nouvelles fiches, dans l’ordre du CSV, avec leur numéro de ligne.',
+      items: ref('PatientImportPreviewRow'),
+    },
+    duplicates: {
+      type: 'array',
+      maxItems: 1000,
+      description:
+        'Toutes les lignes du CSV ignorées comme doublons, sans coordonnées ni clé interne.',
+      items: ref('PatientImportPreviewRow'),
     },
   },
 };
 export function responseSchema(action) {
+  if (action === 'historyOptions') return ref('HistoryOptions');
   if (action === 'tariffsGet') return ref('Tariffs');
   if (['tariffCreate', 'tariffUpdate'].includes(action)) return ref('Tariff');
   if (['calendarSettingsGet', 'calendarSettingsUpdate'].includes(action))

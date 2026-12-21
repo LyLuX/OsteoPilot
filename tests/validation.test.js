@@ -30,12 +30,39 @@ test('CSV borné, UTF-8 BOM, quoting et rapport par ligne sans valeurs', () => {
     '\uFEFFlastName,firstName,phone,email,address\n"Exemple, Test",Fictif,,,\n',
   );
   expect(result.errors).toEqual([]);
-  expect(result.patients[0].lastName).toBe('Exemple, Test');
+  expect(result.patients[0].lastName).toBe('EXEMPLE, TEST');
   expect(() => parseCsv('nom,prenom\nTest,Fictif')).toThrow();
   expect(() => parseCsv('x'.repeat(524289))).toThrow();
   const bad = parseCsv('lastName,firstName,phone,email,address\nTest,,,,\n');
   expect(bad.errors[0].line).toBe(2);
   expect(JSON.stringify(bad.errors)).not.toContain('Test');
+});
+
+test.each([
+  [' dupont ', ' mARIE ', 'DUPONT', 'Marie'],
+  ['le guen', 'JEAN-PIERRE', 'LE GUEN', 'Jean-pierre'],
+  ['d’élève', 'ÉLODIE', 'D’ÉLÈVE', 'Élodie'],
+])(
+  'CSV : casse enregistrée et accents conservés pour %s / %s',
+  (lastName, firstName, last, first) => {
+    const result = parseCsv(
+      `lastName,firstName,phone,email,address\n${lastName},${firstName},0123456789,contact@example.invalid,Adresse fictive\n`,
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.patients[0]).toEqual({
+      lastName: last,
+      firstName: first,
+      phone: '0123456789',
+      email: 'contact@example.invalid',
+      address: 'Adresse fictive',
+    });
+  },
+);
+
+test('CSV : longueur contrôlée après expansion des majuscules', () => {
+  const result = parseCsv(`lastName,firstName,phone,email,address\n${'ß'.repeat(100)},Fictif,,,\n`);
+  expect(result.patients).toEqual([null]);
+  expect(result.errors).toEqual([{ line: 2, fields: ['lastName'] }]);
 });
 test.each(['=1+1', '+SUM(A1)', '-1+2', '@SUM(A1)', '  =cmd', '\t=cmd'])(
   'formule tableur neutralisée : %p',

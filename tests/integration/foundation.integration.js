@@ -239,8 +239,8 @@ test('import HTTP : doublons normalisés, archivés et internes ignorés sans é
   const source =
     'lastName,firstName,phone,email,address\n' +
     `" ${values.lastName.toUpperCase()} ",FICTIF,,,Adresse à ignorer\n` +
-    `"${fresh}",Fictif,,,Première adresse\n` +
-    `"${fresh.toUpperCase()}",FICTIF,,,Autre adresse\n`;
+    `"${fresh}",éLODIE,,,Première adresse\n` +
+    `"${fresh.toUpperCase()}",ÉLODIE,,,Autre adresse\n`;
   const before = await snapshot();
   const preview = await request(app)
     .post('/api/v1/patients/import/preview')
@@ -257,8 +257,29 @@ test('import HTTP : doublons normalisés, archivés et internes ignorés sans é
     errors: [],
   });
   expect(preview.body.data.preview).toHaveLength(1);
+  expect(preview.body.data.preview[0]).toMatchObject({
+    lastName: fresh.toLocaleUpperCase('fr'),
+    firstName: 'Élodie',
+  });
+  expect(Object.keys(preview.body.data.preview[0]).sort()).toEqual([
+    'firstName',
+    'lastName',
+    'line',
+  ]);
+  expect(preview.body.data.duplicates).toEqual([
+    { line: 2, lastName: values.lastName.toLocaleUpperCase('fr'), firstName: 'Fictif' },
+    { line: 4, lastName: fresh.toLocaleUpperCase('fr'), firstName: 'Élodie' },
+  ]);
   expect(preview.body.data).not.toHaveProperty('patients');
   expect(JSON.stringify(preview.body.data)).not.toContain('duplicateKey');
+  const previousAuditIds = new Set(
+    (
+      await db.models.AuditLogs.findAll({
+        where: { action: 'patients.import' },
+        attributes: ['id'],
+      })
+    ).map((row) => row.id),
+  );
   const result = await patients.import(
     session.token,
     session.csrfToken,
@@ -274,13 +295,46 @@ test('import HTTP : doublons normalisés, archivés et internes ignorés sans é
     version: 2,
   });
   expect(await db.models.Patients.findOne({ where: { lastName: fresh } })).toMatchObject({
+    lastName: fresh.toLocaleUpperCase('fr'),
+    firstName: 'Élodie',
     address: 'Première adresse',
   });
-  const audit = await db.models.AuditLogs.findOne({
+  const audits = await db.models.AuditLogs.findAll({
     where: { action: 'patients.import' },
-    order: [['createdAt', 'DESC']],
   });
-  expect(audit.count).toBe(1);
+  const newAudits = audits.filter((row) => !previousAuditIds.has(row.id));
+  expect(newAudits).toHaveLength(1);
+  expect(newAudits[0].count).toBe(1);
+});
+test('aperçu HTTP : listes complètes au-delà de dix lignes, sans coordonnées ni écriture', async () => {
+  const suffix = randomUUID();
+  const rows = Array.from({ length: 12 }, (_, i) => `Test ${suffix} ${i},FICTIF,,,Adresse fictive`);
+  const source = 'lastName,firstName,phone,email,address\n' + [...rows, ...rows].join('\n');
+  const before = await snapshot();
+  const response = await request(app)
+    .post('/api/v1/patients/import/preview')
+    .set('Cookie', 'osteopilot.access=' + session.token)
+    .set('Origin', config.publicUrl)
+    .set('X-CSRF-Token', session.csrfToken)
+    .send({ csv: source });
+  expect(response.status).toBe(200);
+  expect(response.body.data).toMatchObject({ valid: true, total: 24, toImport: 12, skipped: 12 });
+  expect(response.body.data.preview).toEqual(
+    rows.map((_, i) => ({
+      line: i + 2,
+      lastName: `TEST ${suffix.toUpperCase()} ${i}`,
+      firstName: 'Fictif',
+    })),
+  );
+  expect(response.body.data.duplicates).toEqual(
+    rows.map((_, i) => ({
+      line: i + 14,
+      lastName: `TEST ${suffix.toUpperCase()} ${i}`,
+      firstName: 'Fictif',
+    })),
+  );
+  expect(JSON.stringify(response.body.data)).not.toContain('Adresse fictive');
+  expect(await snapshot()).toEqual(before);
 });
 test('import : doublon apparu après aperçu et imports concurrents revalidés', async () => {
   const source = csv();
@@ -1563,6 +1617,53 @@ test('suppression atomique : rollback audit, paiement déposé, concurrence, tot
     payments.create(session.token, session.csrfToken, values, key),
   ).rejects.toMatchObject({ status: 409 });
   expect(await db.models.Payments.findByPk(row.id)).toBeNull();
+});
+
+test('historique : noms minimaux, listes globales, filtres exacts et permission dédiée', async () => {
+  const reader = await restrictedUser(['history.read']);
+  const denied = await restrictedUser(['patients.read']);
+  const get = (path, query = {}, token = reader.session.token) =>
+    request(app)
+      .get('/api/v1' + path)
+      .set('Cookie', 'osteopilot.access=' + token)
+      .query(query);
+  const options = await get('/history/options');
+  expect(options.status).toBe(200);
+  expect(options.body.data.actors).toContainEqual({
+    id: admin.id,
+    label: `${admin.firstName} ${admin.lastName}`,
+  });
+  expect(options.body.data.actions).toContain('patients.create');
+  expect(options.body.data.entities).toContain('payment');
+  expect(JSON.stringify(options.body.data)).not.toMatch(/password|email|roleIds|phone/);
+  expect((await get('/history/options', {}, denied.session.token)).status).toBe(403);
+  expect((await get('/history/options', { unexpected: 'value' })).status).toBe(422);
+  const page = await get('/history', {
+    actorId: admin.id,
+    action: 'patients.create',
+    entity: 'patient',
+    limit: 1,
+  });
+  expect(page.status).toBe(200);
+  expect(page.body.data.items).toHaveLength(1);
+  expect(page.body.data.items[0]).toMatchObject({
+    actorId: admin.id,
+    actorName: `${admin.firstName} ${admin.lastName}`,
+    action: 'patients.create',
+    entity: 'patient',
+  });
+  expect(Object.keys(page.body.data.items[0]).sort()).toEqual(
+    ['id', 'actorId', 'actorName', 'action', 'entity', 'entityId', 'count', 'createdAt'].sort(),
+  );
+  expect(page.body.data.pagination.total).toBeGreaterThan(1);
+  const anonymous = await get('/history', { actorId: 'anonymous' });
+  expect(anonymous.status).toBe(200);
+  expect(
+    anonymous.body.data.items.every((row) => row.actorId === null && row.actorName === null),
+  ).toBe(true);
+  expect((await get('/history', { actorId: 'invalid' })).status).toBe(422);
+  expect((await get('/history', { from: '2026-11-02', to: '2026-11-01' })).status).toBe(422);
+  expect((await get('/history', {}, denied.session.token)).status).toBe(403);
 });
 
 test('fiche patient : récapitulatif isolé, toutes dates, total indépendant de la page et double permission', async () => {

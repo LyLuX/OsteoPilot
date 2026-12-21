@@ -8,8 +8,10 @@ const MOBILE_QUERY = '(max-width: 575.98px)';
 export default function FilterPanel({
   fields,
   className = '',
+  keepSearchVisible = false,
   ariaLabel = 'Recherche et filtres',
   errors = {},
+  actions,
 }) {
   const idPrefix = useId();
   const fieldsId = `${idPrefix}-fields`;
@@ -56,17 +58,22 @@ export default function FilterPanel({
         ref={fieldsRef}
         id={fieldsId}
         className="filter-panel-fields"
-        hidden={isMobile && !isExpanded}
+        hidden={isMobile && !isExpanded && !keepSearchVisible}
       >
         {fields.map((field) => {
           const id = `${idPrefix}-${field.name}`;
           const isSelect = field.type === 'select';
 
           return (
-            <div className="form-label mb-0 text-body-secondary" key={field.name}>
+            <div
+              className="form-label mb-0 text-body-secondary"
+              key={field.name}
+              hidden={isMobile && !isExpanded && keepSearchVisible && field.type !== 'search'}
+            >
               <label htmlFor={id}>{field.type === 'search' ? 'Recherche' : field.label}</label>
               <FormControl
                 as={isSelect ? 'select' : 'input'}
+                {...(field.type === 'date' ? { label: field.label } : {})}
                 aria-label={field.ariaLabel}
                 error={errors[field.name]}
                 id={id}
@@ -96,6 +103,7 @@ export default function FilterPanel({
             </div>
           );
         })}
+        {actions && <div className="d-flex align-items-end justify-content-end">{actions}</div>}
       </div>
     </section>
   );

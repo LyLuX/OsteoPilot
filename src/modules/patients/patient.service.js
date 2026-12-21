@@ -145,14 +145,19 @@ export class PatientService {
     const existing = await this.repository.findDuplicateKeys(keys, transaction);
     const known = new Set(existing.map((p) => p.duplicateKey));
     let skipped = 0;
-    const patients = parsed.patients.filter((p) => {
+    const duplicates = [];
+    const preview = [];
+    const patients = parsed.patients.filter((p, index) => {
       if (!p) return false;
       const key = duplicateKey(p);
+      const item = { line: index + 2, lastName: p.lastName, firstName: p.firstName };
       if (seen.has(key) || known.has(key)) {
         skipped += 1;
+        duplicates.push(item);
         return false;
       }
       seen.add(key);
+      preview.push(item);
       return true;
     });
     return {
@@ -162,6 +167,8 @@ export class PatientService {
       total: parsed.patients.length,
       toImport: patients.length,
       skipped,
+      duplicates,
+      preview,
       fingerprint: digest(csv),
     };
   }

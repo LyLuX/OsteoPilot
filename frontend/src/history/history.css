@@ -1,0 +1,15 @@
+.history-reference {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.history-reference summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: list-item;
+  align-content: center;
+}
+.history-reference dd {
+  overflow-wrap: anywhere;
+  margin-bottom: 0.5rem;
+}

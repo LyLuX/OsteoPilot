@@ -50,7 +50,9 @@ export default function PatientDetailPage() {
                 )}
               </div>
             </div>
-            <span className="status-badge">{p.archived ? 'Archivé' : 'Actif'}</span>
+            <span className={'status-badge' + (p.archived ? ' inactive' : '')}>
+              {p.archived ? 'Archivé' : 'Actif'}
+            </span>
             <DetailTabs
               id={tabId}
               tabs={[

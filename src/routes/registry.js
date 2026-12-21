@@ -243,7 +243,7 @@ export const routes = [
     permission: 'patients.import',
     body: z.object({ csv }).strict(),
     action: 'importPreview',
-    summary: 'Valider un CSV sans écriture',
+    summary: 'Préparer les listes des doublons et des patients à importer sans écriture',
   },
   {
     method: 'post',
@@ -369,6 +369,14 @@ export const routes = [
     body: paymentMethodChangeInput,
     action: 'paymentMethodUpdate',
     summary: 'Accepter ou refuser un moyen de paiement indépendamment des informations du cabinet',
+  },
+  {
+    method: 'get',
+    path: '/history/options',
+    permission: 'history.read',
+    query: z.object({}).strict(),
+    action: 'historyOptions',
+    summary: 'Lister les utilisateurs, actions et catégories présents dans le journal',
   },
   {
     method: 'get',

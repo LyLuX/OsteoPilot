@@ -5,7 +5,6 @@ import { calendarSettingsInput } from './calendar-settings.js';
 import { paymentMethodChangeInput, paymentMethodCodes } from './payment-methods.js';
 import { SettingsRepository, publicSettings } from './settings.repository.js';
 import bcrypt from 'bcrypt';
-import { Op } from 'sequelize';
 import { assert, AppError } from '../../core/errors.js';
 import {
   z,
@@ -20,6 +19,7 @@ import {
   optionalEmail,
 } from '../../core/validation.js';
 import { recordAudit } from '../audit/audit.service.js';
+import { HistoryRepository } from '../audit/history.repository.js';
 import { publicUser } from '../users/user.model.js';
 export const userInput = z
   .object({
@@ -49,20 +49,21 @@ export const listInput = z.object({ ...paging }).strict();
 export const historyInput = z
   .object({
     ...paging,
-    actorId: uuid.optional(),
+    actorId: z.union([uuid, z.literal('anonymous')]).optional(),
     action: text(80).optional(),
     entity: text(40).optional(),
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
   })
   .strict()
-  .refine((q) => !q.from || !q.to || q.from <= q.to);
+  .refine((q) => !q.from || !q.to || q.from <= q.to, { path: ['to'] });
 export class AdministrationService {
   constructor(db, auth) {
     this.db = db;
     this.auth = auth;
     this.settingsRepository = new SettingsRepository(db);
     this.roleRepository = new RoleRepository(db);
+    this.historyRepository = new HistoryRepository(db);
   }
   async list(kind, query) {
     query = parse(listInput, query);
@@ -340,33 +341,48 @@ export class AdministrationService {
   }
   async history(query) {
     query = parse(historyInput, query);
-    const where = Object.fromEntries(
-      ['actorId', 'action', 'entity'].filter((k) => query[k]).map((k) => [k, query[k]]),
-    );
-    if (query.from || query.to)
-      where.createdAt = {
-        ...(query.from ? { [Op.gte]: new Date(query.from + 'T00:00:00.000Z') } : {}),
-        ...(query.to
-          ? { [Op.lt]: new Date(new Date(query.to + 'T00:00:00.000Z').getTime() + 86400000) }
-          : {}),
-      };
-    const rows = await this.db.models.AuditLogs.findAndCountAll({
-      where,
-      order: [
-        ['createdAt', 'DESC'],
-        ['id', 'DESC'],
-      ],
-      limit: query.limit,
-      offset: (query.page - 1) * query.limit,
+    return this.db.sequelize.transaction(async (tx) => {
+      const rows = await this.historyRepository.list(query, tx);
+      const ids = [...new Set(rows.rows.map((row) => row.actorId).filter(Boolean))];
+      const users = await this.historyRepository.users(ids, tx);
+      const names = new Map(users.map((user) => [user.id, `${user.firstName} ${user.lastName}`]));
+      return pageResult(rows, query, (r) => ({
+        id: r.id,
+        actorId: r.actorId,
+        actorName: names.get(r.actorId) ?? null,
+        action: r.action,
+        entity: r.entity,
+        entityId: r.entityId,
+        count: r.count,
+        createdAt: r.createdAt,
+      }));
     });
-    return pageResult(rows, query, (r) => ({
-      id: r.id,
-      actorId: r.actorId,
-      action: r.action,
-      entity: r.entity,
-      entityId: r.entityId,
-      count: r.count,
-      createdAt: r.createdAt,
-    }));
+  }
+  async historyOptions() {
+    return this.db.sequelize.transaction(async (tx) => {
+      const actors = await this.historyRepository.values('actorId', 1001, tx);
+      const actions = await this.historyRepository.values('action', 101, tx);
+      const entities = await this.historyRepository.values('entity', 101, tx);
+      assert(
+        actors.length <= 1000 && actions.length <= 100 && entities.length <= 100,
+        'Trop de valeurs pour les filtres de l’historique. Contactez l’administrateur.',
+        422,
+      );
+      const users = await this.historyRepository.users(
+        actors.map((row) => row.actorId).filter(Boolean),
+        tx,
+      );
+      const names = new Map(users.map((user) => [user.id, `${user.firstName} ${user.lastName}`]));
+      return {
+        actors: actors.map(({ actorId }) => ({
+          id: actorId ?? 'anonymous',
+          label: actorId
+            ? (names.get(actorId) ?? 'Utilisateur indisponible')
+            : 'Utilisateur non connecté',
+        })),
+        actions: actions.map((row) => row.action),
+        entities: entities.map((row) => row.entity),
+      };
+    });
   }
 }

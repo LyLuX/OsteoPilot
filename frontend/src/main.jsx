@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './styles/app.css';
+import './styles/date-picker.css';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import App from './App.jsx';
 import { NotificationProvider } from './notifications/Notifications.jsx';

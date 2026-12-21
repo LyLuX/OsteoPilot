@@ -59,7 +59,8 @@ export function createControllers({ auth, patients, administration, payments }) 
         skipped: result.skipped,
         fingerprint: result.fingerprint,
         errors: result.errors,
-        preview: result.patients.slice(0, 10),
+        preview: result.preview,
+        duplicates: result.duplicates,
       };
     },
     importConfirm: (req) =>
@@ -85,5 +86,6 @@ export function createControllers({ auth, patients, administration, payments }) 
     paymentMethodUpdate: (req) =>
       administration.changePaymentMethod(token(req), csrf(req), req.body),
     history: (req) => administration.history(req.query),
+    historyOptions: () => administration.historyOptions(),
   };
 }

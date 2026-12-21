@@ -17,7 +17,11 @@ test('navigation filtre les droits ; menu mobile accessible', async () => {
       <AppLayout />
     </MemoryRouter>,
   );
-  expect(screen.getByRole('link', { name: /Tableau de bord/ })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('navigation', { name: 'Navigation principale' })).getByRole('link', {
+      name: 'Paiements',
+    }),
+  ).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Patientèle' })).not.toBeInTheDocument();
   const menu = screen.getByRole('button', { name: /Menu/ });
   menu.click();
@@ -32,6 +36,7 @@ test('déconnexion réussie : bouton et notification rouges sans titre d’état
       </MemoryRouter>
     </NotificationProvider>,
   );
+  fireEvent.click(screen.getByText('Mon compte').closest('summary'));
   const button = screen.getByRole('button', { name: 'Déconnexion' });
   expect(button).toHaveClass('btn-outline-danger');
   fireEvent.click(button);

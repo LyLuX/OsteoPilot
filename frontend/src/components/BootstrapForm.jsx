@@ -1,5 +1,6 @@
 import { useNotifications } from '../notifications/Notifications.jsx';
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import DatePicker from './DatePicker.jsx';
 
 const FormValidation = createContext({ errors: {} });
 const EMPTY_ERRORS = Object.freeze({});
@@ -89,9 +90,10 @@ export function FormControl({
       : Tag === 'select'
         ? 'form-select'
         : 'form-control';
+  const Control = props.type === 'date' && Tag === 'input' ? DatePicker : Tag;
   return (
     <>
-      <Tag
+      <Control
         {...props}
         id={id}
         name={name}

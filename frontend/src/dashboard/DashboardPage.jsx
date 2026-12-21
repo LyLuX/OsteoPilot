@@ -8,6 +8,7 @@ import {
   ResourceState,
   useResource,
 } from '../components/shared.jsx';
+import DatePicker from '../components/DatePicker.jsx';
 import PaymentModal from '../payments/PaymentModal.jsx';
 import PaymentDepositBadge from '../payments/PaymentDepositBadge.jsx';
 import PaymentMethodIcon from '../payments/PaymentMethodIcon.jsx';
@@ -34,7 +35,10 @@ function PaymentTotals({ totals, methods, available, id }) {
   const historical =
     totals.totalCents - methods.reduce((sum, method) => sum + totals.methods[method.code], 0);
   return (
-    <span className="calendar-day-payments" id={id}>
+    <span
+      className={'calendar-day-payments' + (available && !totals.totalCents ? ' empty-day' : '')}
+      id={id}
+    >
       {methods.map((method) => (
         <span className="calendar-payment-line" key={method.code}>
           <PaymentMethodIcon method={method.code} />
@@ -50,8 +54,8 @@ function PaymentTotals({ totals, methods, available, id }) {
           <span>{formatMoney(historical)}</span>
         </span>
       )}
-      <span className="calendar-payment-line calendar-payment-total">
-        <span>Total</span>
+      <span className="calendar-payment-total">
+        <span className="visually-hidden">Total</span>
         <span>{available ? formatMoney(totals.totalCents) : '…'}</span>
       </span>
     </span>
@@ -74,10 +78,17 @@ function DashboardCalendar({ now, defaultView }) {
   const [selected, setSelected] = useState(() =>
     defaultView === 'year' ? new Date(today.getFullYear(), today.getMonth(), 1) : today,
   );
-  const [view, setView] = useState(defaultView);
-  const [detail, setDetail] = useState('cell');
+  const [view, setView] = useState(() =>
+    defaultView === 'month' && window.matchMedia?.('(max-width: 599px)').matches
+      ? 'week'
+      : defaultView,
+  );
   const grid = useRef(null);
   const period = calendarPeriod(view, selected);
+  const cells =
+    view === 'month' && period.cells[35].getMonth() !== selected.getMonth()
+      ? period.cells.slice(0, 35)
+      : period.cells;
   const cellPrefix = useId();
   const { page, setPage, limit, setLimit } = usePagination(5);
   const [paymentModal, setPaymentModal] = useState(false);
@@ -87,24 +98,16 @@ function DashboardCalendar({ now, defaultView }) {
     { from: dateKey(period.from), to: dateKey(period.to) },
     canReadPayments,
   );
-  const periodFrom =
-    view === 'month' ? new Date(selected.getFullYear(), selected.getMonth(), 1) : period.from;
-  const periodTo =
-    view === 'month' ? new Date(selected.getFullYear(), selected.getMonth() + 1, 0) : period.to;
-  const detailFrom = detail === 'period' ? periodFrom : selected;
-  const detailTo =
-    detail === 'period'
-      ? periodTo
-      : view === 'year'
-        ? new Date(selected.getFullYear(), selected.getMonth() + 1, 0)
-        : selected;
-  const singleDay = dateKey(detailFrom) === dateKey(detailTo);
+  const singleDay = view !== 'year';
+  const detailTo = singleDay
+    ? selected
+    : new Date(selected.getFullYear(), selected.getMonth() + 1, 0);
   const payments = useResource(
     '/payments',
     {
       ...(singleDay
-        ? { date: dateKey(detailFrom) }
-        : { from: dateKey(detailFrom), to: dateKey(detailTo) }),
+        ? { date: dateKey(selected) }
+        : { from: dateKey(selected), to: dateKey(detailTo) }),
       page,
       limit,
     },
@@ -126,13 +129,16 @@ function DashboardCalendar({ now, defaultView }) {
       : view === 'week'
         ? 'Semaine ' + week.number + ' · ' + week.year
         : monthLabel(selected);
-  const detailTitle =
-    detail === 'period' ? periodTitle : view === 'year' ? monthLabel(selected) : label(selected);
-  const allLabel =
-    view === 'week' ? 'Toute la semaine' : view === 'year' ? 'Toute l’année' : 'Tout le mois';
+  const detailTitle = singleDay ? label(selected) : monthLabel(selected);
+  const total = summaryAvailable
+    ? aggregatePayments(summary.data.days, selected, detailTo).totalCents
+    : null;
+  const count =
+    payments.current && !payments.loading && !payments.error
+      ? payments.data?.pagination?.total
+      : null;
   const select = (date, focus = false) => {
     setSelected(date);
-    setDetail('cell');
     setPage(1);
     if (focus)
       requestAnimationFrame(() =>
@@ -147,12 +153,11 @@ function DashboardCalendar({ now, defaultView }) {
           ? new Date(selected.getFullYear() + delta, selected.getMonth(), 1)
           : new Date(selected.getFullYear(), selected.getMonth() + delta, 1),
     );
-    setDetail('cell');
     setPage(1);
   };
   const keydown = (e, date) => {
     const wide = window.matchMedia?.('(min-width: 600px)').matches ?? true;
-    const columns = view === 'year' ? (wide ? 3 : 2) : view === 'week' && !wide ? 2 : 7;
+    const columns = view === 'year' ? (wide ? 3 : 2) : 7;
     const offsets =
       view === 'year'
         ? {
@@ -195,17 +200,56 @@ function DashboardCalendar({ now, defaultView }) {
   };
   return (
     <>
-      <PageTitle eyebrow="Votre espace au quotidien" />
-      <div className="dashboard-grid">
+      <PageTitle
+        eyebrow="Votre espace au quotidien"
+        title={canReadPayments ? 'Paiements' : 'Tableau de bord'}
+      >
+        {canReadPayments && can('payments.create') && (
+          <button
+            className="btn btn-success mobile-action"
+            disabled={!summaryAvailable || dateKey(selected) > dateKey(today)}
+            title={
+              dateKey(selected) > dateKey(today)
+                ? 'Un paiement ne peut pas être enregistré à une date future.'
+                : undefined
+            }
+            onClick={() => setPaymentModal(true)}
+          >
+            <span aria-hidden="true">＋ </span>Ajouter un paiement
+          </button>
+        )}
+      </PageTitle>
+      <div className="dashboard-grid d-grid gap-3">
         <Panel className="calendar-panel">
           <div className="calendar-heading">
-            <div>
-              <h2 aria-live="polite">{periodTitle}</h2>
-              {view === 'week' && (
-                <p className="muted mb-0">
-                  Du {period.from.toLocaleDateString('fr-FR')} au{' '}
-                  {period.to.toLocaleDateString('fr-FR')}
-                </p>
+            <div className="calendar-destination d-flex align-items-center gap-1">
+              <div className="calendar-period">
+                <h2 aria-live="polite">{periodTitle}</h2>
+                {view === 'week' && (
+                  <p className="muted mb-0">
+                    Du {period.from.toLocaleDateString('fr-FR')} au{' '}
+                    {period.to.toLocaleDateString('fr-FR')}
+                  </p>
+                )}
+              </div>
+              <input
+                type="checkbox"
+                className="visually-hidden calendar-options"
+                aria-label={
+                  'Options du calendrier, ' + (view === 'year' ? periodTitle : monthLabel(selected))
+                }
+                id={cellPrefix + 'options'}
+              />
+              <label htmlFor={cellPrefix + 'options'} className="calendar-options-label">
+                {view === 'year' ? periodTitle : monthLabel(selected)}{' '}
+                <span className="nav-chevron" aria-hidden="true" />
+              </label>
+              {view !== 'year' && (
+                <DatePicker
+                  label="Choisir un jour ou un mois"
+                  value={dateKey(selected)}
+                  onNavigate={select}
+                />
               )}
             </div>
             <div className="calendar-view-switch" role="group" aria-label="Affichage du calendrier">
@@ -216,7 +260,6 @@ function DashboardCalendar({ now, defaultView }) {
                   aria-pressed={view === value}
                   onClick={() => {
                     setView(value);
-                    setDetail('cell');
                     setPage(1);
                     if (value === 'year')
                       setSelected(new Date(selected.getFullYear(), selected.getMonth(), 1));
@@ -253,10 +296,14 @@ function DashboardCalendar({ now, defaultView }) {
               </button>
             </div>
           </div>
+
           {view !== 'year' && (
             <div className={'calendar-weekdays calendar-weekdays--' + view} aria-hidden="true">
               {['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'].map((d) => (
-                <span key={d}>{d}</span>
+                <span key={d}>
+                  {d[0]}
+                  <span className="weekday-end">{d.slice(1, 3)}</span>
+                </span>
               ))}
             </div>
           )}
@@ -269,7 +316,7 @@ function DashboardCalendar({ now, defaultView }) {
             }
             ref={grid}
           >
-            {period.cells.map((d) => {
+            {cells.map((d) => {
               const end = view === 'year' ? new Date(d.getFullYear(), d.getMonth() + 1, 0) : d;
               const active =
                 view === 'year'
@@ -296,11 +343,6 @@ function DashboardCalendar({ now, defaultView }) {
                   onClick={() => select(d)}
                   onKeyDown={(e) => keydown(e, d)}
                 >
-                  {view === 'week' && (
-                    <span className="calendar-week-day-name">
-                      {d.toLocaleDateString('fr-FR', { weekday: 'short' })}
-                    </span>
-                  )}
                   <span className="day-number">
                     {view === 'year'
                       ? d.toLocaleDateString('fr-FR', { month: 'long' })
@@ -318,6 +360,12 @@ function DashboardCalendar({ now, defaultView }) {
               );
             })}
           </div>
+          {canReadPayments && (
+            <label className="check-label form-switch ps-0 text-body-secondary calendar-breakdown">
+              <input type="checkbox" className="form-check-input m-0" role="switch" />
+              Détail par moyen de paiement
+            </label>
+          )}
           <div className="calendar-foot">
             <span>
               <i aria-hidden="true" /> {view === 'year' ? 'Mois courant' : 'Aujourd’hui'}
@@ -334,25 +382,37 @@ function DashboardCalendar({ now, defaultView }) {
             )}
           </div>
         </Panel>
-        <div className="dashboard-aside">
-          <Panel className="quiet-panel">
+        <div className="quiet-panel">
+          <section className="payment-summary">
             <h3>{detailTitle}</h3>
-            {canReadPayments ? (
+            {canReadPayments && (
               <>
-                <p className="payment-day-total">
-                  Total :{' '}
-                  {summaryAvailable
-                    ? formatMoney(
-                        aggregatePayments(summary.data?.days, detailFrom, detailTo).totalCents,
-                      )
-                    : '…'}
+                <p className="visually-hidden">
+                  Total : {total === null ? '…' : formatMoney(total)}
                 </p>
+                <p aria-hidden="true" className="payment-day-total">
+                  {total === null
+                    ? '…'
+                    : (total / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}
+                </p>
+                {count != null && (
+                  <span>
+                    {count} paiement{count > 1 ? 's' : ''}
+                  </span>
+                )}
                 {!singleDay && (
-                  <p className="muted">
-                    Du {detailFrom.toLocaleDateString('fr-FR')} au{' '}
+                  <p className="muted mb-0">
+                    Du {selected.toLocaleDateString('fr-FR')} au{' '}
                     {detailTo.toLocaleDateString('fr-FR')}
                   </p>
                 )}
+              </>
+            )}
+          </section>
+          <Panel className="payment-detail">
+            {canReadPayments ? (
+              <>
+                <h2>{singleDay ? 'Détail du jour' : 'Détail de la période'}</h2>
                 <ResourceState resource={payments} />
                 {payments.current && !payments.loading && !payments.error && payments.data && (
                   <>
@@ -364,11 +424,17 @@ function DashboardCalendar({ now, defaultView }) {
                       </p>
                     ) : (
                       <ul
-                        className="payment-list"
+                        className="payment-list list-unstyled mb-0"
                         aria-label={singleDay ? 'Paiements du jour' : 'Paiements de la période'}
                       >
                         {payments.data.items.map((payment) => (
-                          <li key={payment.id}>
+                          <li
+                            key={payment.id}
+                            className="d-flex align-items-center gap-3 border-bottom"
+                          >
+                            <span aria-hidden="true">
+                              <PaymentMethodIcon method={payment.method} />
+                            </span>
                             <div className="payment-row-heading">
                               <div>
                                 <strong>
@@ -397,42 +463,19 @@ function DashboardCalendar({ now, defaultView }) {
                         ))}
                       </ul>
                     )}
-                    <Pagination
-                      data={payments.data.pagination}
-                      page={page}
-                      setPage={setPage}
-                      limit={limit}
-                      setLimit={setLimit}
-                      disabled={payments.loading}
-                      itemLabel="paiement(s)"
-                      showPageSummary={false}
-                    />
+                    {(payments.data.pagination?.totalPages > 1 || limit !== 5) && (
+                      <Pagination
+                        data={payments.data.pagination}
+                        page={page}
+                        setPage={setPage}
+                        limit={limit}
+                        setLimit={setLimit}
+                        disabled={payments.loading}
+                        itemLabel="paiement(s)"
+                        showPageSummary={false}
+                      />
+                    )}
                   </>
-                )}
-                {can('payments.create') && (
-                  <button
-                    className="btn btn-outline-success w-100 mt-3"
-                    disabled={!summaryAvailable || dateKey(selected) > dateKey(today)}
-                    title={
-                      dateKey(selected) > dateKey(today)
-                        ? 'Un paiement ne peut pas être enregistré à une date future.'
-                        : undefined
-                    }
-                    onClick={() => setPaymentModal(true)}
-                  >
-                    Enregistrer un paiement
-                  </button>
-                )}
-                {detail !== 'period' && (
-                  <button
-                    className="btn btn-outline-info w-100"
-                    onClick={() => {
-                      setDetail('period');
-                      setPage(1);
-                    }}
-                  >
-                    {allLabel}
-                  </button>
                 )}
               </>
             ) : (

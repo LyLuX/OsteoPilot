@@ -17,7 +17,7 @@ test('groupe actif ouvert et un seul groupe déplié ; clavier Entrée et Espace
       <SidebarNavigation />
     </MemoryRouter>,
   );
-  const patients = screen.getByRole('button', { name: 'Gestion patientèle' });
+  const patients = screen.getByRole('button', { name: 'Patientèle' });
   const administration = screen.getByRole('button', { name: 'Administration' });
   expect(patients).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByRole('link', { name: 'Patientèle' })).toHaveAttribute('aria-current', 'page');
@@ -44,7 +44,7 @@ test('droits : groupes vides absents et lien export accessible avec son droit d�
   expect(screen.queryByRole('button', { name: 'Administration' })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Patientèle' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Importer/ })).toHaveAttribute('aria-current', 'page');
-  expect(screen.getByRole('link', { name: /Tableau de bord/ })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Paiements/ })).toBeVisible();
 });
 
 test('changement de route : ouverture du groupe correspondant, y compris fiche et édition', async () => {
@@ -60,7 +60,7 @@ test('changement de route : ouverture du groupe correspondant, y compris fiche e
     'aria-expanded',
     'false',
   );
-  expect(screen.getByRole('button', { name: 'Gestion patientèle' })).toHaveAttribute(
+  expect(screen.getByRole('button', { name: 'Patientèle' })).toHaveAttribute(
     'aria-expanded',
     'true',
   );
@@ -77,7 +77,7 @@ test('menu mobile : identifiants uniques, ouverture des groupes et fermeture apr
   const menu = screen.getByRole('button', { name: /Menu/ });
   await user.click(menu);
   const dialog = screen.getByRole('dialog', { name: 'Navigation principale' });
-  const group = within(dialog).getByRole('button', { name: 'Gestion patientèle' });
+  const group = within(dialog).getByRole('button', { name: 'Patientèle' });
   const targets = [...document.querySelectorAll('.nav-group-toggle')].map((button) =>
     button.getAttribute('aria-controls'),
   );
@@ -94,10 +94,7 @@ test('Gestion paiements ouvre Déposer et respecte le droit de lecture', async (
       <SidebarNavigation />
     </MemoryRouter>,
   );
-  expect(screen.getByRole('button', { name: 'Gestion paiements' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
+  expect(screen.getByRole('button', { name: 'Remises' })).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByRole('link', { name: 'Déposer' })).toHaveAttribute('aria-current', 'page');
   view.unmount();
   auth.can.mockImplementation((permission) => permission === 'payments.deposit');
@@ -106,5 +103,5 @@ test('Gestion paiements ouvre Déposer et respecte le droit de lecture', async (
       <SidebarNavigation />
     </MemoryRouter>,
   );
-  expect(screen.queryByRole('button', { name: 'Gestion paiements' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Remises' })).not.toBeInTheDocument();
 });

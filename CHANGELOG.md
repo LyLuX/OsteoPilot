@@ -2,6 +2,50 @@
 
 ## Non publié
 
+## 0.12.4 - 2026-12-21
+
+- [PATCH] Dans les vues Semaine et Mois des paiements, le calendrier à côté du
+  titre donne directement accès à une date ou au premier jour du mois choisi,
+  sans changer de vue.
+
+- [PATCH] L’interface adopte un thème clair commun sur toutes les pages. Sur
+  mobile, une barre de raccourcis donne accès aux rubriques autorisées. Sur
+  grand écran, le calendrier et le détail des paiements se lisent côte à côte.
+  Sur téléphone, le mois s’ouvre en vue semaine et le titre du calendrier
+  donne accès aux autres vues. Le résumé affiche le montant et le nombre de
+  paiements, sans bouton de retour à la période complète. La recherche de
+  patients reste visible avec les filtres repliés.
+  Le logo vectoriel en forme de « O » reprend celui de la maquette.
+
+- [PATCH] L’historique affiche les actions et catégories en français, le nom
+  de l’utilisateur et le nombre d’éléments concernés. Les références techniques
+  sont repliées ; les filtres utilisateur, action et catégorie sont des listes
+  déroulantes alimentées par le journal complet, sous le droit history.read.
+  Les champs de date partagent le calendrier de GreenDesk adapté au thème
+  OsteoPilot, au clavier et aux petits écrans, dans l’historique et les paiements.
+  La reconstitution automatique des anciens bordereaux est explicitement nommée
+  et expliquée comme une reprise sans nouveau dépôt ; sa portée compte les paiements.
+  Tous les filtres, dates comprises, actualisent les résultats au changement,
+  sans bouton Filtrer ; Effacer suit les champs, aligné à droite de son espace,
+  en bleu comme les actions de filtrage. Une période
+  inversée est signalée sans envoyer de requête, puis appliquée dès sa correction.
+  Le survol du bouton calendrier reste à l’intérieur du champ, épouse son arrondi
+  et utilise une teinte légère du thème ; l’espacement des filtres est conservé.
+  Les deux paragraphes introductifs de l’historique sont retirés.
+  Les filtres occupent une section indépendante au-dessus des résultats,
+  comme dans la patientèle.
+
+- [PATCH] L’aperçu d’importation des patients s’ouvre dans une modale dédiée
+  avec indicateur de chargement, confirmation et annulation. Deux sections
+  repliées affichent les compteurs et listes complètes des doublons ignorés
+  et des patients à importer, avec défilement et numéros de ligne du CSV.
+  Annuler pendant le chargement empêche l’affichage d’une réponse tardive.
+
+- [PATCH] L’import des patients enregistre les noms de famille en majuscules
+  et les prénoms avec leur première lettre en majuscule, le reste en minuscules.
+  Cette mise en forme est visible dès l’aperçu et conserve les accents ; les
+  doublons restent ignorés et les longueurs sont revérifiées après conversion.
+
 ## 0.12.3 - 2026-11-20
 
 - [PATCH] L’import de patients ignore les doublons déjà présents, même archivés,

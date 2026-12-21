@@ -2,6 +2,14 @@ import BootstrapForm from '../components/BootstrapForm.jsx';
 import FilterPanel from '../components/FilterPanel.jsx';
 import { useState } from 'react';
 import {
+  actionLabel,
+  actionDescription,
+  entityLabel,
+  scopeLabel,
+  labeledOptions,
+} from './labels.js';
+import './history.css';
+import {
   PageTitle,
   Panel,
   Pagination,
@@ -15,90 +23,90 @@ export default function HistoryPage() {
   const [query, setQuery] = useState({});
   const { page, setPage, limit, setLimit } = usePagination(25);
   const resource = useResource('/history', { ...query, page, limit });
-  const change = (key, value) => setFilters({ ...filters, [key]: value });
+  const options = useResource('/history/options');
+  const dateErrors =
+    filters.from && filters.to && filters.from > filters.to
+      ? { to: 'La date de fin doit être égale ou postérieure à la date de début.' }
+      : {};
+  const change = (key, value) => {
+    const next = { ...filters, [key]: value };
+    setFilters(next);
+    if (!next.from || !next.to || next.from <= next.to) {
+      setPage(1);
+      setQuery(Object.fromEntries(Object.entries(next).filter(([, item]) => item)));
+    }
+  };
   return (
     <>
       <PageTitle eyebrow="Traçabilité du cabinet" title="Historique" />
-      <Panel>
-        <p className="muted">
-          Actions métier et administratives. Les détails personnels des patients ne sont pas
-          enregistrés dans ce journal. Bornes de dates en UTC ; affichage Europe/Paris.
-        </p>
-        <BootstrapForm
-          errors={resource.fieldErrors}
-          validate={(form) => {
-            const from = form.elements.namedItem('from').value;
-            const to = form.elements.namedItem('to').value;
-            return from && to && from > to
-              ? { to: 'La date de fin doit être égale ou postérieure à la date de début.' }
-              : {};
-          }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            setPage(1);
-            setQuery(Object.fromEntries(Object.entries(filters).filter(([, value]) => value)));
-          }}
-        >
-          <FilterPanel
-            fields={[
-              {
-                name: 'from',
-                type: 'date',
-                label: 'Du (UTC)',
-                value: filters.from,
-                onChange: (value) => change('from', value),
-              },
-              {
-                name: 'to',
-                type: 'date',
-                label: 'Au (UTC)',
-                value: filters.to,
-                onChange: (value) => change('to', value),
-              },
-              {
-                name: 'actorId',
-                label: 'Acteur (UUID utilisateur)',
-                value: filters.actorId,
-                onChange: (value) => change('actorId', value),
-                pattern:
-                  '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
-                maxLength: 36,
-              },
-              {
-                name: 'action',
-                label: 'Action exacte',
-                value: filters.action,
-                onChange: (value) => change('action', value),
-                maxLength: 80,
-              },
-              {
-                name: 'entity',
-                type: 'select',
-                label: 'Type d’entité',
-                value: filters.entity,
-                onChange: (value) => change('entity', value),
-                emptyLabel: 'Tous',
-                options: ['patient', 'user', 'role', 'settings', 'session', 'auth'].map(
-                  (value) => ({ value, label: value }),
-                ),
-              },
-            ]}
-          />
-          <div className="actions mb-3">
-            <button className="btn btn-outline-info">Filtrer</button>
-            <button
-              className="btn btn-outline-secondary"
-              type="reset"
-              onClick={() => {
-                setFilters(blank);
-                setQuery({});
-                setPage(1);
-              }}
-            >
+      <ResourceState resource={options} />
+      <BootstrapForm
+        errors={resource.fieldErrors}
+        validate={() => dateErrors}
+        onReset={() => {
+          setFilters(blank);
+          setQuery({});
+          setPage(1);
+        }}
+      >
+        <FilterPanel
+          errors={{ ...resource.fieldErrors, ...dateErrors }}
+          actions={
+            <button className="btn btn-outline-info" type="reset">
               Effacer
             </button>
-          </div>
-        </BootstrapForm>
+          }
+          fields={[
+            {
+              name: 'from',
+              type: 'date',
+              label: 'Du (UTC)',
+              value: filters.from,
+              onChange: (value) => change('from', value),
+            },
+            {
+              name: 'to',
+              type: 'date',
+              label: 'Au (UTC)',
+              value: filters.to,
+              onChange: (value) => change('to', value),
+            },
+            {
+              name: 'actorId',
+              type: 'select',
+              label: 'Utilisateur',
+              value: filters.actorId,
+              onChange: (value) => change('actorId', value),
+              emptyLabel: 'Tous les utilisateurs',
+              disabled: options.loading || Boolean(options.error),
+              options: (options.data?.actors ?? [])
+                .map((actor) => ({ value: actor.id, label: actor.label }))
+                .sort((a, b) => a.label.localeCompare(b.label, 'fr')),
+            },
+            {
+              name: 'action',
+              type: 'select',
+              label: 'Action',
+              value: filters.action,
+              onChange: (value) => change('action', value),
+              emptyLabel: 'Toutes les actions',
+              disabled: options.loading || Boolean(options.error),
+              options: labeledOptions(options.data?.actions, actionLabel),
+            },
+            {
+              name: 'entity',
+              type: 'select',
+              label: 'Catégorie',
+              value: filters.entity,
+              onChange: (value) => change('entity', value),
+              emptyLabel: 'Toutes les catégories',
+              disabled: options.loading || Boolean(options.error),
+              options: labeledOptions(options.data?.entities, entityLabel),
+            },
+          ]}
+        />
+      </BootstrapForm>
+      <Panel>
         <ResourceState resource={resource} />
         <table className="data-table">
           <caption className="visually-hidden">Actions auditées</caption>
@@ -106,9 +114,9 @@ export default function HistoryPage() {
             <tr>
               <th>Date</th>
               <th>Action</th>
-              <th>Entité</th>
-              <th>Acteur</th>
-              <th>Nombre</th>
+              <th>Catégorie</th>
+              <th>Utilisateur</th>
+              <th>Éléments concernés</th>
             </tr>
           </thead>
           <tbody>
@@ -117,15 +125,41 @@ export default function HistoryPage() {
                 <td data-label="Date">
                   {new Date(r.createdAt).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}
                 </td>
-                <td data-label="Action">{r.action}</td>
-                <td data-label="Entité">
-                  {r.entity}
-                  <small className="d-block muted">{r.entityId || '—'}</small>
+                <td data-label="Action">
+                  {actionLabel(r.action)}
+                  {actionDescription(r.action) && (
+                    <small className="d-block muted">{actionDescription(r.action)}</small>
+                  )}
+                  <details className="history-reference">
+                    <summary>Références techniques</summary>
+                    <dl>
+                      <dt>Événement</dt>
+                      <dd>{r.id}</dd>
+                      <dt>Code de l’action</dt>
+                      <dd>{r.action}</dd>
+                      <dt>Catégorie</dt>
+                      <dd>{r.entity}</dd>
+                      {r.entityId && (
+                        <>
+                          <dt>Élément concerné</dt>
+                          <dd>{r.entityId}</dd>
+                        </>
+                      )}
+                      {r.actorId && (
+                        <>
+                          <dt>Utilisateur</dt>
+                          <dd>{r.actorId}</dd>
+                        </>
+                      )}
+                    </dl>
+                  </details>
                 </td>
-                <td data-label="Acteur">
-                  <small>{r.actorId || 'Non authentifié'}</small>
+                <td data-label="Catégorie">{entityLabel(r.entity)}</td>
+                <td data-label="Utilisateur">
+                  {r.actorName ||
+                    (r.actorId ? 'Utilisateur indisponible' : 'Utilisateur non connecté')}
                 </td>
-                <td data-label="Nombre">{r.count}</td>
+                <td data-label="Éléments concernés">{scopeLabel(r)}</td>
               </tr>
             ))}
           </tbody>

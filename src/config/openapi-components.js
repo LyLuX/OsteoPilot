@@ -3,12 +3,22 @@ import { paymentMethodCodes } from '../modules/administration/payment-methods.js
 export const components = {
   securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: 'osteopilot.access' } },
   schemas: {
+    PatientImportPreviewRow: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['line', 'lastName', 'firstName'],
+      properties: {
+        line: { type: 'integer', minimum: 2, maximum: 1001 },
+        lastName: { type: 'string', maxLength: 100 },
+        firstName: { type: 'string', maxLength: 100 },
+      },
+    },
     PatientImportResult: {
       type: 'object',
       additionalProperties: false,
       required: ['imported', 'skipped'],
       description:
-        'Doublons existants (même archivés) ou répétés dans le CSV ignorés sans écrasement. Revalidation transactionnelle à la confirmation ; toute autre erreur annule les créations.',
+        'Noms enregistrés en majuscules, prénoms avec leur première lettre en majuscule et le reste en minuscules. Doublons existants (même archivés) ou répétés dans le CSV ignorés sans écrasement. Revalidation transactionnelle à la confirmation ; toute autre erreur annule les créations.',
       properties: {
         imported: { type: 'integer', minimum: 0, maximum: 1000 },
         skipped: { type: 'integer', minimum: 0, maximum: 1000 },
@@ -332,12 +342,41 @@ export const components = {
       type: 'object',
       properties: { id: { type: 'string', format: 'uuid' }, name: { type: 'string' } },
     },
+    HistoryOptions: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['actors', 'actions', 'entities'],
+      description:
+        'Valeurs présentes dans tout le journal, indépendantes des filtres et de la pagination. Noms actuels des utilisateurs uniquement, sans email ni fiche patient. Refus 422 au-delà de 1 000 acteurs ou 100 actions/catégories, sans liste tronquée.',
+      properties: {
+        actors: {
+          type: 'array',
+          maxItems: 1000,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'label'],
+            properties: {
+              id: { anyOf: [{ type: 'string', format: 'uuid' }, { const: 'anonymous' }] },
+              label: { type: 'string' },
+            },
+          },
+        },
+        actions: { type: 'array', maxItems: 100, items: { type: 'string' } },
+        entities: { type: 'array', maxItems: 100, items: { type: 'string' } },
+      },
+    },
     Audit: {
       type: 'object',
       additionalProperties: false,
       properties: {
         id: { type: 'string', format: 'uuid' },
         actorId: { type: ['string', 'null'], format: 'uuid' },
+        actorName: {
+          type: ['string', 'null'],
+          description:
+            'Prénom et nom actuels de l’utilisateur, null si indisponible ou non connecté.',
+        },
         action: { type: 'string' },
         entity: { type: 'string' },
         entityId: { type: ['string', 'null'], format: 'uuid' },

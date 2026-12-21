@@ -1,6 +1,6 @@
 # OsteoPilot
 
-OsteoPilot **0.12.3** gère la patientèle d’un cabinet unique : connexion,
+OsteoPilot **0.12.4** gère la patientèle d’un cabinet unique : connexion,
 calendrier mensuel des paiements, coordonnées administratives des patients,
 import/export CSV, utilisateurs, rôles, permissions, paramètres et historique.
 
@@ -243,9 +243,17 @@ lastName,firstName,phone,email,address
 Exemple,Fictif,,,
 ```
 
-512 Kio, 1 000 lignes, aperçu de 10 fiches, rapport par numéro de ligne.
-Nom et prénom requis ; autres valeurs vides possibles. L’import revalide tout
-dans la transaction et ignore les doublons déjà présents ou répétés dans le CSV.
+512 Kio, 1 000 lignes, rapport par numéro de ligne. Une modale s’ouvre pendant
+la génération de l’aperçu, avec un indicateur de chargement et une annulation
+possible. Deux sections repliées affichent les nombres de doublons ignorés
+et de patients à importer ; elles contiennent les listes complètes avec numéro
+de ligne, nom et prénom, dans une zone défilante. La confirmation et l’annulation
+se font dans cette même modale, sans confirmation supplémentaire.
+Nom et prénom requis ; autres valeurs vides possibles. Dès l’aperçu, les noms
+sont mis en majuscules et les prénoms avec leur première lettre en majuscule
+et le reste en minuscules, en conservant les accents. Les longueurs sont
+revérifiées après conversion. L’import revalide tout dans la transaction
+et ignore les doublons déjà présents ou répétés dans le CSV.
 L’aperçu compte les fiches à créer et les doublons ignorés ; le résultat confirme
 les nombres réellement créés et ignorés. Toute autre erreur annule l’ensemble.
 Le doublon est le quadruplet nom/prénom/email/téléphone, normalisé NFKC,
@@ -317,10 +325,13 @@ diagnostic et db:migrate avant de démarrer le code mis à jour, puis db:schema:
 
 ## Paiements du tableau de bord
 
-Chaque case affiche Espèces, Carte, Chèque, Virement et le total en euros. Les
-jours sans paiement affichent zéro ; un chargement ou une erreur ne simule pas
-un solde nul. Le panneau du jour sélectionné présente une liste paginée et le
-bouton Enregistrer un paiement. La modale exige un patient actif, la date civile
+Dans les vues Semaine et Mois, l’icône calendrier près du titre permet de
+choisir une année et un mois, puis un jour. « Afficher ce mois » sélectionne
+le 1er sans changer de vue. Sur téléphone, toucher le titre pour changer de vue.
+
+Le calendrier affiche les totaux et permet de déplier les montants par moyen.
+Le panneau de détail suit la sélection. Utiliser « Ajouter un paiement » pour
+ouvrir la saisie. La modale exige un patient actif, la date civile
 du cabinet, un montant positif (999 999,99 € maximum) et un moyen accepté.
 Les centimes sont des entiers ; aucun calcul de cumul n’utilise des euros flottants.
 Un moyen désactivé reste visible dans les totaux historiques, mais ne peut plus

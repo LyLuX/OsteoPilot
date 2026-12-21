@@ -1,10 +1,11 @@
 import { FormControl } from '../components/BootstrapForm.jsx';
-import { useRef, useState } from 'react';
-import { api } from '../api/client.js';
+import { useEffect, useRef, useState } from 'react';
+import { api, errorMessage } from '../api/client.js';
 import { createRequestId } from '../api/request-id.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useNotifications } from '../notifications/Notifications.jsx';
-import { Alert, ConfirmDialog, PageTitle, Panel, useTask } from '../components/shared.jsx';
+import { ConfirmDialog, PageTitle, Panel, useTask } from '../components/shared.jsx';
+import ImportPreviewModal from './ImportPreviewModal.jsx';
 export default function TransferPage() {
   const { can } = useAuth();
   const task = useTask();
@@ -12,11 +13,29 @@ export default function TransferPage() {
   const [csv, setCsv] = useState('');
   const [fileError, setFileError] = useState('');
   const [preview, setPreview] = useState(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const previewRequest = useRef(null);
+  const importing = useRef(false);
+  useEffect(() => () => previewRequest.current?.abort(), []);
   const [confirm, setConfirm] = useState('');
   const key = useRef(null);
   if (key.current === null) key.current = createRequestId();
   const fileInput = useRef(null);
+  const closePreview = () => {
+    if (importing.current) return;
+    previewRequest.current?.abort();
+    previewRequest.current = null;
+    setPreviewOpen(false);
+    setLoadingPreview(false);
+    setPreview(null);
+    setPreviewError('');
+    setCsv('');
+    if (fileInput.current) fileInput.current.value = '';
+  };
   const load = async (file) => {
+    previewRequest.current?.abort();
     setPreview(null);
     setCsv('');
     setFileError('');
@@ -27,23 +46,43 @@ export default function TransferPage() {
       setFileError('Le fichier dépasse 512 Kio.');
       return;
     }
-    const result = await task.run(async () => {
+    const controller = new AbortController();
+    previewRequest.current = controller;
+    setPreviewError('');
+    setPreviewOpen(true);
+    setLoadingPreview(true);
+    try {
       let text;
       try {
         const bytes = await file.arrayBuffer();
         text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
       } catch {
-        setFileError('Choisissez un fichier CSV encodé en UTF-8.');
-        return false;
+        if (!controller.signal.aborted)
+          setPreviewError('Choisissez un fichier CSV encodé en UTF-8.');
+        return;
       }
+      if (controller.signal.aborted) return;
+      const result = await api.post(
+        '/patients/import/preview',
+        { csv: text },
+        { signal: controller.signal },
+      );
+      if (controller.signal.aborted) return;
       setCsv(text);
-      setPreview(await api.post('/patients/import/preview', { csv: text }));
-      return true;
-    });
-    if (result === undefined)
-      setFileError('Le fichier n’a pas pu être validé. Vérifiez le message ci-dessus.');
+      setPreview(result);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        const message = errorMessage(error);
+        setPreviewError(message);
+        notify({ message, tone: 'danger' });
+      }
+    } finally {
+      if (previewRequest.current === controller) setLoadingPreview(false);
+    }
   };
   const commit = async () => {
+    if (importing.current || loadingPreview || !preview?.valid) return;
+    importing.current = true;
     const result = await task.run(() =>
       api.post(
         '/patients/import',
@@ -51,15 +90,13 @@ export default function TransferPage() {
         { headers: { 'Idempotency-Key': key.current } },
       ),
     );
+    importing.current = false;
     if (result) {
       notify({
         message: `Import terminé : ${result.imported} fiche${result.imported > 1 ? 's' : ''} créée${result.imported > 1 ? 's' : ''}, ${result.skipped} doublon${result.skipped > 1 ? 's' : ''} ignoré${result.skipped > 1 ? 's' : ''}.`,
         tone: 'success',
       });
-      setCsv('');
-      setPreview(null);
-      setConfirm('');
-      if (fileInput.current) fileInput.current.value = '';
+      closePreview();
     }
   };
   const exportFile = async () => {
@@ -92,9 +129,10 @@ export default function TransferPage() {
             </p>
             <code className="csv-columns">lastName,firstName,phone,email,address</code>
             <p className="muted">
-              Nom et prénom requis. Les autres valeurs peuvent être vides. Les doublons déjà
-              présents ou répétés dans le fichier sont ignorés, sans écrasement. Les autres erreurs
-              bloquent l’import.
+              Nom et prénom requis. Les noms sont enregistrés en majuscules et les prénoms avec leur
+              première lettre en majuscule, le reste en minuscules. Les autres valeurs peuvent être
+              vides. Les doublons déjà présents ou répétés dans le fichier sont ignorés, sans
+              écrasement. Les autres erreurs bloquent l’import.
             </p>
             <label className="field">
               <span>Fichier de patientèle</span>
@@ -105,48 +143,10 @@ export default function TransferPage() {
                 className="form-control"
                 type="file"
                 accept=".csv,text/csv"
-                disabled={task.busy}
+                disabled={task.busy || previewOpen}
                 onChange={(e) => load(e.target.files[0])}
               />
             </label>
-            {preview && (
-              <div>
-                <h3>
-                  Aperçu : {preview.total} ligne{preview.total > 1 ? 's' : ''}
-                </h3>
-                <p>
-                  {preview.toImport} fiche{preview.toImport > 1 ? 's' : ''} à créer,{' '}
-                  {preview.skipped} doublon{preview.skipped > 1 ? 's' : ''} ignoré
-                  {preview.skipped > 1 ? 's' : ''}.
-                </p>
-                {preview.errors.length > 0 && (
-                  <Alert>
-                    <ul>
-                      {preview.errors.map((e, i) => (
-                        <li key={i}>
-                          Ligne {e.line} : {e.reason || 'champs invalides : ' + e.fields.join(', ')}
-                        </li>
-                      ))}
-                    </ul>
-                  </Alert>
-                )}
-                <ul>
-                  {preview.preview.filter(Boolean).map((p, i) => (
-                    <li key={i}>
-                      {p.lastName} {p.firstName}
-                    </li>
-                  ))}
-                </ul>
-                <p className="muted">Aperçu limité aux 10 premières fiches à créer.</p>
-                <button
-                  className="btn btn-outline-success"
-                  disabled={!preview.valid || task.busy}
-                  onClick={() => setConfirm('import')}
-                >
-                  Confirmer l’import
-                </button>
-              </div>
-            )}
           </Panel>
         )}
         {can('patients.export') && (
@@ -161,7 +161,7 @@ export default function TransferPage() {
             </p>
             <button
               className="btn btn-outline-info"
-              disabled={task.busy}
+              disabled={task.busy || previewOpen}
               onClick={() => setConfirm('export')}
             >
               Télécharger le CSV
@@ -169,19 +169,26 @@ export default function TransferPage() {
           </Panel>
         )}
       </div>
+      {previewOpen && (
+        <ImportPreviewModal
+          preview={preview}
+          loading={loadingPreview}
+          error={previewError}
+          busy={task.busy}
+          onCancel={closePreview}
+          onConfirm={commit}
+          returnFocusRef={fileInput}
+        />
+      )}
       {confirm && (
         <ConfirmDialog
-          tone={confirm === 'import' ? 'success' : 'info'}
-          title={
-            confirm === 'import' ? 'Confirmer l’import ?' : 'Exporter des données personnelles ?'
-          }
+          tone="info"
+          title="Exporter des données personnelles ?"
           onCancel={() => setConfirm('')}
           busy={task.busy}
-          onConfirm={confirm === 'import' ? commit : exportFile}
+          onConfirm={exportFile}
         >
-          {confirm === 'import'
-            ? 'Les nouvelles fiches seront créées ensemble. Les doublons seront ignorés. Toute autre erreur annule l’import.'
-            : 'Vous êtes responsable de la conservation sécurisée du fichier téléchargé.'}
+          Vous êtes responsable de la conservation sécurisée du fichier téléchargé.
         </ConfirmDialog>
       )}
     </>

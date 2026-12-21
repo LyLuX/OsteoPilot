@@ -13,8 +13,8 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <section className="login-card">
-        <h1 className="login-brand">
-          <img src="/osteopilot-mark.png?v=1" alt="OstéoPilot" width="112" height="112" />
+        <h1 className="d-flex align-items-center justify-content-center gap-2 fs-2">
+          <img src="/osteopilot-mark.svg" alt="" width="56" height="56" /> OstéoPilot
         </h1>
         <BootstrapForm
           errors={task.fieldErrors}

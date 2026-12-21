@@ -28,7 +28,14 @@ export function parseCsv(csv) {
   const errors = [];
   const patients = rows.map((row, index) => {
     try {
-      return parse(patientInput, row);
+      const patient = parse(patientInput, row);
+      return parse(patientInput, {
+        ...patient,
+        lastName: patient.lastName.toLocaleUpperCase('fr'),
+        firstName: patient.firstName
+          .toLocaleLowerCase('fr')
+          .replace(/^./u, (letter) => letter.toLocaleUpperCase('fr')),
+      });
     } catch (error) {
       errors.push({ line: index + 2, fields: error.details?.map((d) => d.field) || [] });
       return null;

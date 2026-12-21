@@ -17,7 +17,7 @@ function DepositSheet({ data }) {
           <tr>
             <td colSpan={columns} className="deposit-print-masthead-cell">
               <header className="deposit-print-header">
-                <img src="/osteopilot-mark.png?v=1" alt="" width="50" height="50" />
+                <img src="/osteopilot-mark.svg" alt="" width="50" height="50" />
                 <span>{data.cabinetName}</span>
               </header>
               <div className="deposit-print-heading">

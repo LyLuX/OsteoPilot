@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 200" fill="none" stroke="#358b54" stroke-opacity=".48">
+  <path id="wave" d="M5 210C20 169 66 165 61 133S119 98 115 69 151 47 176-10"/>
+  <use href="#wave" x="-28" y="-10"/>
+  <use href="#wave" x="-14" y="-5"/>
+  <use href="#wave" x="14" y="5"/>
+  <use href="#wave" x="28" y="10"/>
+  <use href="#wave" x="42" y="15"/>
+  <use href="#wave" x="56" y="20"/>
+</svg>
