@@ -20,6 +20,7 @@ export default function DatePicker({ label = 'Date', onChange, onNavigate, ...pr
   const inputRef = useRef(null);
   const triggerRef = useRef(null);
   const calendarRef = useRef(null);
+  const monthRef = useRef(null);
   const rootRef = useRef(null);
   const [open, setOpen] = useState(false);
   useOutsideClick(rootRef, open, setOpen, true);
@@ -110,6 +111,11 @@ export default function DatePicker({ label = 'Date', onChange, onNavigate, ...pr
     if (!monthIsAllowed(offset)) return;
     const next = new Date(cursor.getFullYear(), cursor.getMonth() + offset, 1, 12);
     move(parseDate(props.min) && toIso(next) < props.min ? parseDate(props.min) : next);
+  };
+  const stepMonth = (direction) => {
+    // Une flèche qui se désactive perd le focus et fermerait le calendrier.
+    if (!monthIsAllowed(direction * 2)) monthRef.current?.focus();
+    moveMonth(direction);
   };
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1, 12);
   const offset = (first.getDay() + 6) % 7;
@@ -202,12 +208,13 @@ export default function DatePicker({ label = 'Date', onChange, onNavigate, ...pr
               className="btn btn-outline-secondary"
               aria-label="Mois précédent"
               disabled={!monthIsAllowed(-1)}
-              onClick={() => moveMonth(-1)}
+              onClick={() => stepMonth(-1)}
             >
               ‹
             </button>
             <select
               className="form-select"
+              ref={monthRef}
               aria-label="Mois"
               value={cursor.getMonth()}
               onChange={(event) => moveMonth(Number(event.target.value) - cursor.getMonth())}
@@ -242,7 +249,7 @@ export default function DatePicker({ label = 'Date', onChange, onNavigate, ...pr
               className="btn btn-outline-secondary"
               aria-label="Mois suivant"
               disabled={!monthIsAllowed(1)}
-              onClick={() => moveMonth(1)}
+              onClick={() => stepMonth(1)}
             >
               ›
             </button>

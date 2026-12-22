@@ -690,3 +690,11 @@ test('le repère du jour reste visible quand la légende des paiements est masqu
     style.remove();
   }
 });
+
+test.each([true, false])('titre du tableau de bord avec payments.read = %s', async (canRead) => {
+  mocks.can.mockImplementation(
+    (permission) => permission === 'dashboard.read' || (canRead && permission === 'payments.read'),
+  );
+  await show();
+  expect(screen.getByRole('heading', { level: 1, name: 'Tableau de bord' })).toBeVisible();
+});

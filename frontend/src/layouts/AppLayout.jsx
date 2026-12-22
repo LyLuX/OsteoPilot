@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { useTheme } from './useTheme.js';
+import { useTheme } from './useTheme.jsx';
 import { navigation } from './navigation.js';
 import SidebarNavigation, { NavIcon } from './SidebarNavigation.jsx';
 import { useTask } from '../components/shared.jsx';

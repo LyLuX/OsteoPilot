@@ -604,6 +604,11 @@ dialog::backdrop {
   border-radius: 0 1rem 1rem 0;
   padding: max(1rem, env(safe-area-inset-top)) 1rem 1rem;
 }
+:root:not([data-bs-theme='dark']) :is(.sidebar, .mobile-menu) {
+  background-color: color-mix(in srgb, var(--brand-forest) 7%, var(--surface));
+  --surface-subtle: color-mix(in srgb, var(--brand-forest) 12%, var(--surface));
+  --bs-success-bg-subtle: color-mix(in srgb, var(--brand-forest) 18%, var(--surface));
+}
 .mobile-menu .brand {
   justify-content: space-between;
   margin-bottom: 1rem;

@@ -95,27 +95,26 @@
   border-radius: 0.6rem;
   min-height: 3.25rem;
   padding: 0.25rem 0;
-  background: transparent;
+  background: var(--surface-subtle);
   color: var(--ink);
   font-size: 0.875rem;
 }
-.date-picker-day:hover:not(:disabled) {
-  background: var(--brand-mist);
+.date-picker-day:enabled:hover {
+  background: var(--bs-success-bg-subtle);
   border-color: var(--control-border);
 }
-.date-picker-day[aria-current='date'] {
+.date-picker-day:enabled[aria-current='date'] {
   border-color: var(--brand-leaf);
   font-weight: 700;
 }
-.date-picker-day.is-selected,
-.date-picker-day.is-selected:hover {
+.date-picker-day:enabled.is-selected {
   background: var(--brand-forest);
   color: var(--surface);
   border-color: var(--brand-forest);
 }
 .date-picker-day:disabled {
   color: var(--muted);
-  background: var(--surface-subtle);
+  background: transparent;
 }
 .date-picker-day:focus-visible,
 .date-picker-trigger:focus-visible {

@@ -93,3 +93,25 @@ test('un clic extérieur sans changement de focus referme le menu', async () => 
   fireEvent.click(document.body);
   expect(control).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('les flèches gardent le calendrier ouvert aux deux limites sans changer la date', async () => {
+  const user = userEvent.setup();
+  render(<Form min="2026-11-01" max="2026-12-22" />);
+  const input = screen.getByLabelText('Date');
+  fireEvent.change(input, { target: { value: '2026-12-22' } });
+  const trigger = screen.getByRole('button', { name: 'Calendrier : Date' });
+  await user.click(trigger);
+  const month = screen.getByRole('combobox', { name: 'Mois' });
+  for (const name of ['Mois précédent', 'Mois suivant']) {
+    const arrow = screen.getByRole('button', { name });
+    await user.click(arrow);
+    expect(arrow).toBeDisabled();
+    expect(month).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(input).toHaveValue('2026-12-22');
+  }
+  expect(screen.getByRole('button', { name: 'mercredi 23 décembre 2026' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'mardi 15 décembre 2026' }));
+  expect(input).toHaveValue('2026-12-15');
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});

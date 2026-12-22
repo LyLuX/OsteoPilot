@@ -200,10 +200,7 @@ function DashboardCalendar({ now, defaultView }) {
   };
   return (
     <>
-      <PageTitle
-        eyebrow="Votre espace au quotidien"
-        title={canReadPayments ? 'Paiements' : 'Tableau de bord'}
-      >
+      <PageTitle eyebrow="Votre espace au quotidien" title="Tableau de bord">
         {canReadPayments && can('payments.create') && (
           <button
             className="btn btn-success mobile-action"

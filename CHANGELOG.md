@@ -2,6 +2,23 @@
 
 ## Non publié
 
+## 0.13.2 - 2026-12-22
+
+- [PATCH] Le sélecteur de date reste ouvert lorsque la navigation atteint le premier
+  ou le dernier mois autorisé.
+
+- [PATCH] Le sélecteur de date met en évidence les jours accessibles et laisse
+  les jours indisponibles sans fond coloré.
+
+- [PATCH] En développement, React détecte les changements de hooks du thème
+  lors du rechargement à chaud du tableau de bord et de la connexion.
+
+- [PATCH] En thème clair, la barre latérale et le menu latéral mobile adoptent
+  un fond vert légèrement plus foncé.
+
+- [PATCH] Le titre « Tableau de bord » correspond désormais au menu, y compris
+  pour les comptes autorisés à consulter les paiements.
+
 ## 0.13.1 - 2026-12-22
 
 - [PATCH] L’icône du bouton « Choisir un jour ou un mois » est centrée dans le calendrier.
