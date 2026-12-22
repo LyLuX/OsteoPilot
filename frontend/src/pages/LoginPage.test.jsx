@@ -67,3 +67,46 @@ test('connexion réussie : bouton et notification verts', async () => {
   expect(await screen.findByRole('status')).toHaveClass('bg-success-subtle');
   expect(screen.getByRole('status')).toHaveTextContent('Connexion réussie.');
 });
+
+test('la connexion utilise uniquement la couleur de l’onglet sans consulter les comptes', () => {
+  const key = 'osteopilot.loginTheme';
+  const page = (
+    <MemoryRouter>
+      <LoginPage />
+    </MemoryRouter>
+  );
+  const root = document.documentElement;
+  sessionStorage.setItem(key, 'dark');
+  const read = vi.spyOn(Storage.prototype, 'getItem');
+  try {
+    const view = render(page);
+    expect(root).toHaveAttribute('data-bs-theme', 'dark');
+    expect(read.mock.instances.every((storage) => storage === sessionStorage)).toBe(true);
+    expect(read.mock.calls.every(([name]) => name === key)).toBe(true);
+    view.unmount();
+    expect(root).not.toHaveAttribute('data-bs-theme');
+    sessionStorage.setItem(key, 'invalide');
+    render(page);
+    expect(root).not.toHaveAttribute('data-bs-theme');
+  } finally {
+    read.mockRestore();
+    sessionStorage.removeItem(key);
+  }
+});
+
+test('la connexion reste disponible avec le stockage bloqué', () => {
+  const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('Stockage bloqué');
+  });
+  try {
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    expect(document.documentElement).not.toHaveAttribute('data-bs-theme');
+    expect(screen.getByRole('button', { name: /Se connecter/ })).toBeEnabled();
+  } finally {
+    read.mockRestore();
+  }
+});

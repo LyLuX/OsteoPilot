@@ -107,6 +107,7 @@ test('migration des règlements depuis le schéma initial : informations du cabi
           '202611070008-payment-cheque-number.js',
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
+          '202612220011-theme-permission.js',
         ],
       },
       { transaction },
@@ -1305,6 +1306,7 @@ test('migration du dépôt depuis des paiements existants : montants préservés
           '202611070008-payment-cheque-number.js',
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
+          '202612220011-theme-permission.js',
         ],
       },
       { transaction },
@@ -1469,6 +1471,7 @@ test('migration de la vue initiale : mois par défaut et préférences préserv�
           '202611070008-payment-cheque-number.js',
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
+          '202612220011-theme-permission.js',
         ],
       },
       { transaction },
@@ -2638,9 +2641,26 @@ test('suppression bordereau : droit propre, confirmation, protection des origina
   expect(JSON.stringify(audit)).not.toMatch(/cabinetName|firstName|amountCents|chequeNumber/);
 });
 
+test('migration 011 attribue le thème uniquement au rôle ADMIN et permet le retour arrière', async () => {
+  const where = { name: 'theme.toggle' };
+  const admin = await db.models.Roles.findOne({ where: { system: true, name: 'ADMIN' } });
+  await undoMigration(db, { confirmDatabase: safeName });
+  expect(await db.models.Permissions.count({ where })).toBe(0);
+  await migrate(db);
+  const permission = await db.models.Permissions.findOne({ where });
+  expect(
+    await db.models.RolePermissions.findAll({
+      where: { permissionId: permission.id },
+      attributes: ['roleId'],
+      raw: true,
+    }),
+  ).toEqual([{ roleId: admin.id }]);
+});
+
 test('migration 010 : droits ADMIN seulement, reprise sans doublon et attribution atomique', async () => {
   const role = await restrictedUser(['payments.read', 'payments.deposit']);
   const assigned = await db.models.RolePermissions.count({ where: { roleId: role.role.id } });
+  await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName });
   const spy = jest
     .spyOn(db.models.RolePermissions, 'create')
@@ -2674,6 +2694,7 @@ test('migration 008 : colonne nullable, paiements préservés et reprise du DDL 
     order: [['id', 'ASC']],
     raw: true,
   });
+  await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009
   await undoMigration(db, { confirmDatabase: safeName }); // 008
@@ -2702,6 +2723,7 @@ test('migration 008 : colonne nullable, paiements préservés et reprise du DDL 
           '202611070008-payment-cheque-number.js',
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
+          '202612220011-theme-permission.js',
         ],
       },
       { transaction },
@@ -2769,6 +2791,7 @@ test('migration 007 : tarifs initiaux, reprise sans écrasement, down/up sans mo
     order: [['id', 'ASC']],
     raw: true,
   });
+  await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009
   await undoMigration(db, { confirmDatabase: safeName }); // 008
@@ -2801,6 +2824,7 @@ test('migration 007 : tarifs initiaux, reprise sans écrasement, down/up sans mo
           '202611070008-payment-cheque-number.js',
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
+          '202612220011-theme-permission.js',
         ],
       },
       { transaction },
@@ -2816,6 +2840,7 @@ test('migration 007 : tarifs initiaux, reprise sans écrasement, down/up sans mo
       raw: true,
     }),
   ).toEqual(values);
+  await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009
   await undoMigration(db, { confirmDatabase: safeName }); // 008
@@ -2829,6 +2854,7 @@ test('migration 007 : tarifs initiaux, reprise sans écrasement, down/up sans mo
 });
 
 test('migration 006 : droit de suppression ADMIN, down/up et transaction sans attribution partielle', async () => {
+  await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009
   await undoMigration(db, { confirmDatabase: safeName }); // 008
@@ -2850,6 +2876,7 @@ test('migration 006 : droit de suppression ADMIN, down/up et transaction sans at
 });
 
 test('down : verrou partagé, historique inconnu et échec DDL sans retrait de l’historique', async () => {
+  await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009
   await undoMigration(db, { confirmDatabase: safeName }); // 008
@@ -2934,6 +2961,7 @@ test('migration 009 : récupération explicite des anciens lots complets, repris
     order: [['id', 'ASC']],
     raw: true,
   });
+  await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009 only
   const spy = jest
@@ -2958,7 +2986,13 @@ test('migration 009 : récupération explicite des anciens lots complets, repris
   await db.sequelize.transaction((transaction) =>
     qi.bulkDelete(
       'SequelizeMeta',
-      { name: ['202611070009-deposit-slips.js', '202611070010-deposit-action-permissions.js'] },
+      {
+        name: [
+          '202611070009-deposit-slips.js',
+          '202611070010-deposit-action-permissions.js',
+          '202612220011-theme-permission.js',
+        ],
+      },
       { transaction },
     ),
   );
@@ -3029,7 +3063,7 @@ test('rôles : tri global par permissions décroissantes, égalités stables et 
   await verify();
 });
 
-test('down/up des dix migrations : colonnes, données conservées, permissions et reconstruction complète', async () => {
+test('down/up des onze migrations : colonnes, données conservées, permissions et reconstruction complète', async () => {
   const qi = db.sequelize.getQueryInterface();
   const undo = () => undoMigration(db, { confirmDatabase: safeName });
   const original = await inspectDatabase(db);
@@ -3037,6 +3071,7 @@ test('down/up des dix migrations : colonnes, données conservées, permissions e
   const patientsBefore = await db.models.Patients.count();
   const paymentsBefore = await db.models.Payments.count();
   expect(paymentsBefore).toBeGreaterThan(0);
+  await undo(); // 011
   await undo(); // 010
   await undo(); // 009
   await undo(); // 008
@@ -3050,6 +3085,7 @@ test('down/up des dix migrations : colonnes, données conservées, permissions e
     ...settingsBefore,
     defaultCalendarView: 'month',
   });
+  await undo(); // 011
   await undo(); // 010
   await undo(); // 009
   await undo(); // 008

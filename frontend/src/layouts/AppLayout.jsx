@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { useTheme } from './useTheme.js';
 import { navigation } from './navigation.js';
 import SidebarNavigation, { NavIcon } from './SidebarNavigation.jsx';
 import { useTask } from '../components/shared.jsx';
@@ -25,11 +26,21 @@ export default function AppLayout({ now = new Date() }) {
     year: 'numeric',
   }).format(now);
   const auth = useAuth();
+  const theme = useTheme(auth.user.id, auth.can('theme.toggle'));
   const task = useTask();
   const [open, setOpen] = useState(false);
   const dialog = useRef(null);
   const menu = useRef(null);
+  const account = useRef(null);
   const location = useLocation();
+  useEffect(() => {
+    const closeOutside = (event) => {
+      const details = account.current;
+      if (details?.open && !details.contains(event.target)) details.open = false;
+    };
+    document.addEventListener('click', closeOutside, true);
+    return () => document.removeEventListener('click', closeOutside, true);
+  }, []);
   useEffect(() => {
     setOpen(false);
   }, [location.pathname]);
@@ -46,12 +57,12 @@ export default function AppLayout({ now = new Date() }) {
       <a className="skip-link" href="#main-content">
         Aller au contenu
       </a>
-      <aside className="sidebar d-none d-lg-block sticky-top border-end bg-white overflow-y-auto">
+      <aside className="sidebar d-none d-lg-block sticky-top border-end overflow-y-auto">
         <div className="brand">
           <BrandIdentity />
         </div>
         <nav aria-label="Navigation principale">
-          <SidebarNavigation />
+          <SidebarNavigation theme={theme} />
         </nav>
       </aside>
       <dialog
@@ -71,13 +82,13 @@ export default function AppLayout({ now = new Date() }) {
           </button>
         </div>
         <nav>
-          <SidebarNavigation close={() => setOpen(false)} />
+          <SidebarNavigation theme={theme} close={() => setOpen(false)} />
         </nav>
       </dialog>
       <div className="workspace d-flex flex-column">
         <nav
           aria-label="Accès rapide"
-          className="quick-nav d-flex d-lg-none fixed-bottom bg-white border-top"
+          className="quick-nav d-flex d-lg-none fixed-bottom border-top"
         >
           {shortcuts.map(
             (item) =>
@@ -110,7 +121,7 @@ export default function AppLayout({ now = new Date() }) {
             </span>
             <time>{date}</time>
           </span>
-          <details className="account">
+          <details className="account" ref={account}>
             <summary className="d-flex align-items-center gap-2">
               <span className="avatar d-grid rounded-circle tone-success" aria-hidden="true">
                 {auth.user.firstName.slice(0, 1)}

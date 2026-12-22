@@ -50,7 +50,7 @@ export async function up(db) {
       transaction,
     });
     const rows = permissions
-      .filter((name) => !name.startsWith('payments.'))
+      .filter((name) => !name.startsWith('payments.') && name !== 'theme.toggle')
       .map((name) => ({ ...stamp(), name }));
     await qi.bulkInsert('Permissions', rows, { transaction });
     await qi.bulkInsert(

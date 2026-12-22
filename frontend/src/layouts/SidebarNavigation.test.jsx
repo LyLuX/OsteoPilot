@@ -6,7 +6,7 @@ import SidebarNavigation from './SidebarNavigation.jsx';
 import AppLayout from './AppLayout.jsx';
 const auth = vi.hoisted(() => ({ can: vi.fn() }));
 vi.mock('../auth/AuthContext.jsx', () => ({
-  useAuth: () => ({ can: auth.can, user: { firstName: 'Compte', lastName: 'Fictif' } }),
+  useAuth: () => ({ can: auth.can, user: { id: 'test', firstName: 'Compte', lastName: 'Fictif' } }),
 }));
 beforeEach(() => auth.can.mockImplementation(() => true));
 
@@ -104,4 +104,46 @@ test('Gestion paiements ouvre Déposer et respecte le droit de lecture', async (
     </MemoryRouter>,
   );
   expect(screen.queryByRole('button', { name: 'Remises' })).not.toBeInTheDocument();
+});
+
+test('thème sombre : permission indépendante, clavier, menu mobile et préférence du compte', async () => {
+  const user = userEvent.setup();
+  auth.can.mockImplementation((p) => p === 'theme.toggle');
+  const layout = (
+    <MemoryRouter>
+      <AppLayout />
+    </MemoryRouter>
+  );
+  const view = render(layout);
+  const root = document.documentElement;
+  const toggle = { name: 'Thème sombre' };
+  expect(root).not.toHaveAttribute('data-bs-theme');
+  await user.click(screen.getByRole('button', { name: 'Administration' }));
+  const button = screen.getByRole('button', toggle);
+  expect(button).toHaveAttribute('aria-pressed', 'false');
+  button.focus();
+  await user.keyboard(' ');
+  expect(root).toHaveAttribute('data-bs-theme', 'dark');
+  expect(button).toHaveAttribute('aria-pressed', 'true');
+  expect(sessionStorage.getItem('osteopilot.loginTheme')).toBe('dark');
+  view.unmount();
+  expect(root).not.toHaveAttribute('data-bs-theme');
+  const restricted = render(layout);
+  expect(root).toHaveAttribute('data-bs-theme', 'dark');
+  await user.click(screen.getByRole('button', { name: 'Menu' }));
+  const mobile = within(screen.getByRole('dialog'));
+  await user.click(mobile.getByRole('button', { name: 'Administration' }));
+  await user.click(mobile.getByRole('button', toggle));
+  expect(root).not.toHaveAttribute('data-bs-theme');
+  await user.click(mobile.getByRole('button', toggle));
+  auth.can.mockImplementation((p) => p === 'settings.read');
+  restricted.rerender(
+    <MemoryRouter>
+      <AppLayout />
+    </MemoryRouter>,
+  );
+  expect(root).not.toHaveAttribute('data-bs-theme');
+  expect(sessionStorage.getItem('osteopilot.loginTheme')).toBeNull();
+  expect(screen.queryByText('Thème sombre')).not.toBeInTheDocument();
+  localStorage.removeItem('osteopilot.theme.test');
 });

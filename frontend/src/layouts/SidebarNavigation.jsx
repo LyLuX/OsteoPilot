@@ -21,7 +21,7 @@ export function NavIcon({ path }) {
     </svg>
   );
 }
-export default function SidebarNavigation({ close }) {
+export default function SidebarNavigation({ close, theme }) {
   const { can } = useAuth();
   const { pathname } = useLocation();
   const instanceId = useId();
@@ -32,7 +32,7 @@ export default function SidebarNavigation({ close }) {
         (item) => can(item.permission) || (item.anyPermission && can(item.anyPermission)),
       ),
     }))
-    .filter((group) => group.items.length);
+    .filter((group) => group.items.length || (group.key === 'administration' && theme));
   const current = groups.find((group) =>
     group.items.some((item) => pathname === item.path || pathname.startsWith(item.path + '/')),
   )?.label;
@@ -81,6 +81,18 @@ export default function SidebarNavigation({ close }) {
             </button>
             <div className="nav-submenu" id={id} hidden={!expanded}>
               {group.items.map(link)}
+              {group.key === 'administration' && theme && (
+                <button
+                  type="button"
+                  className="theme-toggle"
+                  aria-pressed={theme.dark}
+                  onClick={theme.toggle}
+                >
+                  <NavIcon path="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+                  Thème sombre
+                  {theme.dark && <NavIcon path="M4 12l5 5L20 6" />}
+                </button>
+              )}
             </div>
           </div>
         );

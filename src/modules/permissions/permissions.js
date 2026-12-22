@@ -25,4 +25,5 @@ export const permissions = [
   'settings.read',
   'settings.update',
   'history.read',
+  'theme.toggle',
 ];

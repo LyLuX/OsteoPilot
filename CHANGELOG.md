@@ -2,6 +2,17 @@
 
 ## Non publié
 
+## 0.13.0 - 2026-12-22
+
+- [PATCH] Le menu du compte se ferme quand on clique ailleurs dans la page.
+
+- [MINOR] Le menu Administration permet de basculer entre les thèmes clair et sombre
+  avec la permission `theme.toggle`. Le navigateur mémorise le choix par compte.
+  La page de connexion reprend la couleur de l’onglet sans identifier le compte.
+
+- [PATCH] Les trois tâches de la CI utilisent désormais actions/upload-artifact
+  v7.0.2 pour archiver leurs rapports sous Node.js 24.
+
 ## 0.12.5 - 2026-12-22
 
 - [PATCH] Mise à jour de semver, mysql2 et React Router pour corriger les

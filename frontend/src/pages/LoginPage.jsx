@@ -1,10 +1,12 @@
 import BootstrapForm from '../components/BootstrapForm.jsx';
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { useLoginTheme } from '../layouts/useTheme.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Field, useTask } from '../components/shared.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 export default function LoginPage() {
+  useLoginTheme();
   const auth = useAuth();
   const task = useTask();
   const [values, setValues] = useState({ email: '', password: '' });

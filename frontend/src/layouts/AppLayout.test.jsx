@@ -28,6 +28,25 @@ test('navigation filtre les droits ; menu mobile accessible', async () => {
   expect(await screen.findByRole('dialog', { name: 'Navigation principale' })).toBeInTheDocument();
 });
 
+test('un clic hors du menu du compte le ferme sans bloquer la cible', async () => {
+  render(
+    <MemoryRouter>
+      <AppLayout />
+    </MemoryRouter>,
+  );
+  const summary = screen.getByText('Mon compte').closest('summary');
+  const account = summary.closest('details');
+  fireEvent.click(summary);
+  expect(account.open).toBe(true);
+  fireEvent.click(screen.getByRole('main'));
+  expect(account.open).toBe(false);
+  fireEvent.click(summary);
+  expect(account.open).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  expect(account.open).toBe(false);
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+});
+
 test('déconnexion réussie : bouton et notification rouges sans titre d’état', async () => {
   render(
     <NotificationProvider>
