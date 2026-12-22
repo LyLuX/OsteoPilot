@@ -17,13 +17,6 @@ let failure = '';
 try {
   if (!process.env.DATABASE_USER) throw new Error('DATABASE_USER manquant.');
   if (!/^osteopilot_test_[a-f0-9]{16}$/.test(databaseName)) throw new Error('Isolation invalide.');
-  connection = await mysql.createConnection({
-    host: process.env.DATABASE_HOST || '127.0.0.1',
-    port: Number(process.env.DATABASE_PORT || 3306),
-    user: process.env.DATABASE_USER,
-    password: process.env.DATABASE_PASSWORD || '',
-    connectTimeout: 5000,
-  });
   const env = {
     ...process.env,
     NODE_ENV: 'test',
@@ -35,6 +28,15 @@ try {
     MAIL_ENABLED: 'false',
   };
   const config = createEnvironment(env, { databaseOnly: true });
+  const { host, port, user, password, serverPublicKey } = config.database;
+  connection = await mysql.createConnection({
+    host,
+    port,
+    user,
+    password,
+    serverPublicKey,
+    connectTimeout: 5000,
+  });
   // Seul le runner établit l’isolation pour son nom aléatoire interne.
   process.env.TEST_DATABASE_ISOLATED = databaseName;
   const creation = await createEmptyDatabase(config);

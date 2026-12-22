@@ -1,4 +1,6 @@
 import { jest } from '@jest/globals';
+import { createEnvironment } from '../src/config/env.js';
+import { createDatabase } from '../src/core/database/database.js';
 import { createEmptyDatabase } from '../src/core/database/create-empty-database.js';
 
 const config = {
@@ -78,4 +80,23 @@ test('noms inattendus et tests non isolés refusés avant connexion', async () =
     ).rejects.toThrow('Création refusée');
   }
   expect(connect).not.toHaveBeenCalled();
+});
+
+test('la clé publique fournie est transmise à mysql2 et Sequelize sans récupération automatique', async () => {
+  const key = 'cle-publique-de-test';
+  const env = createEnvironment(
+    { DATABASE_USER: 'test', DATABASE_SERVER_PUBLIC_KEY: key },
+    { databaseOnly: true },
+  );
+  const { connect } = fixture([{ SCHEMA_NAME: 'osteopilot' }]);
+  await createEmptyDatabase(env, { connect });
+  const db = createDatabase(env);
+  try {
+    for (const options of [connect.mock.calls[0][0], db.sequelize.options.dialectOptions]) {
+      expect(options.serverPublicKey).toBe(key);
+      expect(options.allowPublicKeyRetrieval).toBeUndefined();
+    }
+  } finally {
+    await db.sequelize.close();
+  }
 });

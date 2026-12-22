@@ -232,7 +232,10 @@ par osteopilot n’est permise. Toute erreur d’isolation, assertion, connexion
 nettoyage échoue explicitement. Données fictives ; rapports ignorés dans coverage.
 
 La CI emploie seulement un MySQL jetable et son mot de passe propre, jamais les accès
-du PC. La porte Sécurité refuse tout contrôle manquant, annulé, ignoré ou en échec.
+du PC. Elle lit la clé publique du service directement dans son conteneur et la
+transmet au pilote via DATABASE_SERVER_PUBLIC_KEY (PEM). Hors CI, si le pilote
+exige une clé, fournir celle du serveur obtenue par un canal de confiance.
+La porte Sécurité refuse tout contrôle manquant, annulé, ignoré ou en échec.
 Rapports conservés 30 jours. Rendre les trois contrôles obligatoires sur GitHub :
 cette protection n’est pas activée automatiquement.
 

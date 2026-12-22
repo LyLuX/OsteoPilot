@@ -81,7 +81,14 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run test:integration
+      - name: Tester avec la clé publique du conteneur MySQL
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          DATABASE_SERVER_PUBLIC_KEY="$(docker exec "$MYSQL_CONTAINER" cat /var/lib/mysql/public_key.pem)"
+          printf '%s\n' "$DATABASE_SERVER_PUBLIC_KEY" | openssl pkey -pubin -noout
+          export DATABASE_SERVER_PUBLIC_KEY
+          npm run test:integration
       - name: Conserver les preuves MySQL
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

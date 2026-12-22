@@ -1,7 +1,7 @@
 import mysql from 'mysql2/promise';
 
 export async function createEmptyDatabase(config, { connect = mysql.createConnection } = {}) {
-  const { name, host, port, user, password } = config.database;
+  const { name, host, port, user, password, serverPublicKey } = config.database;
   const isolatedTest =
     config.mode === 'test' &&
     /^osteopilot_test_[a-f0-9]{16}$/.test(name) &&
@@ -12,7 +12,14 @@ export async function createEmptyDatabase(config, { connect = mysql.createConnec
   )
     throw new Error('Création refusée : nom de base ou isolation invalide.');
 
-  const connection = await connect({ host, port, user, password, connectTimeout: 5000 });
+  const connection = await connect({
+    host,
+    port,
+    user,
+    password,
+    connectTimeout: 5000,
+    ...(serverPublicKey && { serverPublicKey }),
+  });
   try {
     const [rows] = await connection.execute(
       'SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?',

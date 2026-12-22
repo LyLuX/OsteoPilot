@@ -12,7 +12,10 @@ export function createDatabase(config) {
     ...createDatabaseLoggingOptions(config),
     timezone: '+00:00',
     pool: { min: 0, max: 5 },
-    dialectOptions: { connectTimeout: 5000 },
+    dialectOptions: {
+      connectTimeout: 5000,
+      ...(d.serverPublicKey && { serverPublicKey: d.serverPublicKey }),
+    },
     define: { freezeTableName: true, engine: 'InnoDB' },
   });
   const models = Object.fromEntries(

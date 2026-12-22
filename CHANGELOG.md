@@ -5,7 +5,8 @@
 ## 0.12.5 - 2026-12-22
 
 - [PATCH] Mise à jour de semver, mysql2 et React Router pour corriger les
-  alertes des audits de production du backend et du frontend.
+  alertes des audits de production du backend et du frontend. La CI fournit
+  au pilote la clé publique du conteneur MySQL éphémère.
 
 ## 0.12.4 - 2026-12-21
 

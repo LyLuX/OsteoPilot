@@ -74,6 +74,9 @@ export function createEnvironment(source = process.env, { databaseOnly = false }
       logging: mode === 'development' && databaseLogging,
       user: source.DATABASE_USER || '',
       password: source.DATABASE_PASSWORD || '',
+      ...(source.DATABASE_SERVER_PUBLIC_KEY && {
+        serverPublicKey: source.DATABASE_SERVER_PUBLIC_KEY,
+      }),
     },
   };
   if (config.port !== 3008) errors.push('PORT doit valoir 3008.');
