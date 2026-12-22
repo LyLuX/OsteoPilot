@@ -1,6 +1,6 @@
 # OsteoPilot
 
-OsteoPilot **0.12.4** gère la patientèle d’un cabinet unique : connexion,
+OsteoPilot **0.12.5** gère la patientèle d’un cabinet unique : connexion,
 calendrier mensuel des paiements, coordonnées administratives des patients,
 import/export CSV, utilisateurs, rôles, permissions, paramètres et historique.
 
@@ -211,6 +211,8 @@ Ces traces HTTP et SQL sont désactivées en test et en production.
 ## Contrôles
 
 ```powershell
+npm audit --omit=dev --audit-level=moderate
+npm audit --prefix frontend --omit=dev --audit-level=moderate
 npm run lint
 npm run format:check
 npm test

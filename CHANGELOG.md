@@ -2,6 +2,11 @@
 
 ## Non publié
 
+## 0.12.5 - 2026-12-22
+
+- [PATCH] Mise à jour de semver, mysql2 et React Router pour corriger les
+  alertes des audits de production du backend et du frontend.
+
 ## 0.12.4 - 2026-12-21
 
 - [PATCH] Dans les vues Semaine et Mois des paiements, le calendrier à côté du
