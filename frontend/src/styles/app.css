@@ -642,8 +642,7 @@ dialog::backdrop {
   background: var(--surface-subtle);
 }
 .nav-group.current > .nav-group-toggle,
-.nav-group a.active,
-.theme-toggle[aria-pressed='true'] {
+.nav-group a.active {
   color: var(--brand-forest-dark);
   background: var(--bs-success-bg-subtle);
   font-weight: 700;
@@ -673,6 +672,13 @@ dialog::backdrop {
 .nav-submenu .theme-toggle {
   font-size: 0.875rem;
 }
+.nav-submenu .theme-toggle {
+  gap: 0.4rem;
+}
+.theme-toggle svg:last-child {
+  color: var(--muted);
+  width: 1.1rem;
+}
 .dashboard-grid {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -690,6 +696,8 @@ dialog::backdrop {
   margin-bottom: 1.25rem;
 }
 .date-jump {
+  display: grid;
+  place-items: center;
   min-width: 44px;
   padding: 0.4rem;
   --bs-btn-border-color: transparent;
@@ -808,9 +816,6 @@ dialog::backdrop {
 .calendar-breakdown {
   margin: 0.5rem 0 0;
   cursor: pointer;
-}
-.calendar-panel:not(:has([role='switch']:checked)) .calendar-foot {
-  display: none;
 }
 .calendar-panel:not(:has([role='switch']:checked)) .empty-day .calendar-payment-total {
   visibility: hidden;
@@ -1322,9 +1327,12 @@ dialog::backdrop {
   flex-shrink: 0;
 }
 .payment-legend {
-  display: inline-flex;
+  display: none;
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
+}
+.calendar-panel:has(.calendar-breakdown input:checked) .payment-legend {
+  display: inline-flex;
 }
 .payment-legend-item {
   display: inline-flex;

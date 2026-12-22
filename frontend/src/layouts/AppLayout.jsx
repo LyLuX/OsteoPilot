@@ -31,12 +31,14 @@ export default function AppLayout({ now = new Date() }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef(null);
   const menu = useRef(null);
-  const account = useRef(null);
+  const shell = useRef(null);
   const location = useLocation();
   useEffect(() => {
+    const container = shell.current;
     const closeOutside = (event) => {
-      const details = account.current;
-      if (details?.open && !details.contains(event.target)) details.open = false;
+      for (const details of container.querySelectorAll('details[open]')) {
+        if (!details.contains(event.target)) details.open = false;
+      }
     };
     document.addEventListener('click', closeOutside, true);
     return () => document.removeEventListener('click', closeOutside, true);
@@ -53,7 +55,7 @@ export default function AppLayout({ now = new Date() }) {
     }
   }, [open]);
   return (
-    <div className="app-shell">
+    <div className="app-shell" ref={shell}>
       <a className="skip-link" href="#main-content">
         Aller au contenu
       </a>
@@ -68,6 +70,13 @@ export default function AppLayout({ now = new Date() }) {
       <dialog
         className="mobile-menu"
         ref={dialog}
+        onClick={(event) => {
+          if (event.target !== event.currentTarget) return;
+          const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+          const { clientX, clientY } = event;
+          if (clientX < left || clientX > right || clientY < top || clientY > bottom)
+            setOpen(false);
+        }}
         onCancel={() => setOpen(false)}
         aria-label="Navigation principale"
       >
@@ -121,7 +130,7 @@ export default function AppLayout({ now = new Date() }) {
             </span>
             <time>{date}</time>
           </span>
-          <details className="account" ref={account}>
+          <details className="account">
             <summary className="d-flex align-items-center gap-2">
               <span className="avatar d-grid rounded-circle tone-success" aria-hidden="true">
                 {auth.user.firstName.slice(0, 1)}

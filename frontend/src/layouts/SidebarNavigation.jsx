@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import useOutsideClick from '../components/useOutsideClick.js';
 import { navigation } from './navigation.js';
 
 export function NavIcon({ path }) {
@@ -37,6 +38,8 @@ export default function SidebarNavigation({ close, theme }) {
     group.items.some((item) => pathname === item.path || pathname.startsWith(item.path + '/')),
   )?.label;
   const [openGroup, setOpenGroup] = useState(current);
+  const expandedGroup = useRef(null);
+  useOutsideClick(expandedGroup, Boolean(openGroup), () => setOpenGroup(undefined));
   useEffect(() => {
     setOpenGroup(current);
   }, [pathname, current]);
@@ -65,6 +68,7 @@ export default function SidebarNavigation({ close, theme }) {
         const id = instanceId + '-' + group.key;
         return (
           <div
+            ref={expanded ? expandedGroup : null}
             className={'nav-group nav-' + group.key + (current === group.label ? ' current' : '')}
             key={group.label}
           >
@@ -82,15 +86,16 @@ export default function SidebarNavigation({ close, theme }) {
             <div className="nav-submenu" id={id} hidden={!expanded}>
               {group.items.map(link)}
               {group.key === 'administration' && theme && (
-                <button
-                  type="button"
-                  className="theme-toggle"
-                  aria-pressed={theme.dark}
-                  onClick={theme.toggle}
-                >
-                  <NavIcon path="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
-                  Thème sombre
-                  {theme.dark && <NavIcon path="M4 12l5 5L20 6" />}
+                <button type="button" className="theme-toggle" onClick={theme.toggle}>
+                  <NavIcon
+                    path={
+                      theme.dark
+                        ? 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5'
+                        : 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z'
+                    }
+                  />
+                  <span className="me-auto">{theme.dark ? 'Thème clair' : 'Thème sombre'}</span>
+                  <NavIcon path="M3 8h18l-4-4M21 16H3l4 4" />
                 </button>
               )}
             </div>

@@ -44,7 +44,7 @@ test('droits : groupes vides absents et lien export accessible avec son droit d�
   expect(screen.queryByRole('button', { name: 'Administration' })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Patientèle' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Importer/ })).toHaveAttribute('aria-current', 'page');
-  expect(screen.getByRole('link', { name: /Paiements/ })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Tableau de bord/ })).toBeVisible();
 });
 
 test('changement de route : ouverture du groupe correspondant, y compris fiche et édition', async () => {
@@ -116,15 +116,17 @@ test('thème sombre : permission indépendante, clavier, menu mobile et préfér
   );
   const view = render(layout);
   const root = document.documentElement;
-  const toggle = { name: 'Thème sombre' };
+  const toDark = { name: 'Thème sombre' };
+  const toLight = { name: 'Thème clair' };
   expect(root).not.toHaveAttribute('data-bs-theme');
   await user.click(screen.getByRole('button', { name: 'Administration' }));
-  const button = screen.getByRole('button', toggle);
-  expect(button).toHaveAttribute('aria-pressed', 'false');
+  const button = screen.getByRole('button', toDark);
+  const initialIcon = button.querySelector('path').getAttribute('d');
   button.focus();
   await user.keyboard(' ');
   expect(root).toHaveAttribute('data-bs-theme', 'dark');
-  expect(button).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', toLight)).toBe(button);
+  expect(button.querySelector('path')).not.toHaveAttribute('d', initialIcon);
   expect(sessionStorage.getItem('osteopilot.loginTheme')).toBe('dark');
   view.unmount();
   expect(root).not.toHaveAttribute('data-bs-theme');
@@ -133,9 +135,9 @@ test('thème sombre : permission indépendante, clavier, menu mobile et préfér
   await user.click(screen.getByRole('button', { name: 'Menu' }));
   const mobile = within(screen.getByRole('dialog'));
   await user.click(mobile.getByRole('button', { name: 'Administration' }));
-  await user.click(mobile.getByRole('button', toggle));
+  await user.click(mobile.getByRole('button', toLight));
   expect(root).not.toHaveAttribute('data-bs-theme');
-  await user.click(mobile.getByRole('button', toggle));
+  await user.click(mobile.getByRole('button', toDark));
   auth.can.mockImplementation((p) => p === 'settings.read');
   restricted.rerender(
     <MemoryRouter>
@@ -144,6 +146,20 @@ test('thème sombre : permission indépendante, clavier, menu mobile et préfér
   );
   expect(root).not.toHaveAttribute('data-bs-theme');
   expect(sessionStorage.getItem('osteopilot.loginTheme')).toBeNull();
-  expect(screen.queryByText('Thème sombre')).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Thème (clair|sombre)$/)).not.toBeInTheDocument();
   localStorage.removeItem('osteopilot.theme.test');
+});
+
+test('un clic dans la page referme le groupe de navigation ouvert', async () => {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter>
+      <AppLayout />
+    </MemoryRouter>,
+  );
+  const group = screen.getByRole('button', { name: 'Administration' });
+  await user.click(group);
+  expect(group).toHaveAttribute('aria-expanded', 'true');
+  await user.click(screen.getByRole('main'));
+  expect(group).toHaveAttribute('aria-expanded', 'false');
 });

@@ -2,6 +2,21 @@
 
 ## Non publié
 
+## 0.13.1 - 2026-12-22
+
+- [PATCH] L’icône du bouton « Choisir un jour ou un mois » est centrée dans le calendrier.
+
+- [PATCH] Le menu et le raccourci mobile « Paiements » deviennent « Tableau de bord ».
+
+- [PATCH] Le calendrier conserve le repère « Aujourd’hui » ou « Mois courant »
+  quand le détail par moyen de paiement est désactivé.
+
+- [PATCH] Un clic extérieur referme les menus déroulants, les filtres mobiles et
+  les sections dépliées de l’historique et de l’aperçu d’import.
+
+- [PATCH] Dans Administration, le bouton indique le thème à activer avec un soleil
+  ou une lune et deux flèches pour signaler le changement.
+
 ## 0.13.0 - 2026-12-22
 
 - [PATCH] Le menu du compte se ferme quand on clique ailleurs dans la page.

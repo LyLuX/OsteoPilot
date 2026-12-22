@@ -1,3 +1,4 @@
+import useOutsideClick from './useOutsideClick.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FormControl } from './BootstrapForm.jsx';
 
@@ -15,9 +16,11 @@ export default function FilterPanel({
 }) {
   const idPrefix = useId();
   const fieldsId = `${idPrefix}-fields`;
+  const panel = useRef(null);
   const fieldsRef = useRef(null);
   const [isMobile, setMobile] = useState(() => window.matchMedia?.(MOBILE_QUERY).matches ?? false);
   const [isExpanded, setExpanded] = useState(false);
+  useOutsideClick(panel, isMobile && isExpanded, setExpanded);
 
   useEffect(() => {
     const media = window.matchMedia?.(MOBILE_QUERY);
@@ -41,7 +44,7 @@ export default function FilterPanel({
   }
 
   return (
-    <section aria-label={ariaLabel} className={`filter-panel ${className}`.trim()}>
+    <section ref={panel} aria-label={ariaLabel} className={`filter-panel ${className}`.trim()}>
       {isMobile && (
         <button
           type="button"

@@ -10,10 +10,10 @@ export const navigation = [
     direct: true,
     items: [
       {
-        label: 'Paiements',
+        label: 'Tableau de bord',
         path: '/dashboard',
         permission: 'dashboard.read',
-        shortcut: 'Paiements',
+        shortcut: 'Tableau de bord',
         icon: 'M3 5h18v14H3zM3 10h18M6 15h4',
       },
     ],

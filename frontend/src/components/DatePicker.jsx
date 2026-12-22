@@ -1,3 +1,4 @@
+import useOutsideClick from './useOutsideClick.js';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import calendarPosition from './calendar-position.js';
 import { dateKey, todayInParis } from '../dashboard/calendar.js';
@@ -21,6 +22,7 @@ export default function DatePicker({ label = 'Date', onChange, onNavigate, ...pr
   const calendarRef = useRef(null);
   const rootRef = useRef(null);
   const [open, setOpen] = useState(false);
+  useOutsideClick(rootRef, open, setOpen, true);
   const [selected, setSelected] = useState(props.value ?? props.defaultValue ?? '');
   const [cursor, setCursor] = useState(() => parseDate(selected) ?? new Date());
   useLayoutEffect(() => {
@@ -56,10 +58,6 @@ export default function DatePicker({ label = 'Date', onChange, onNavigate, ...pr
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(position);
     observer?.observe(calendar);
     observer?.observe(rootRef.current);
-    const dismiss = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', dismiss, true);
     window.addEventListener('resize', position);
     window.addEventListener('scroll', position, true);
     window.visualViewport?.addEventListener('resize', position);
@@ -68,7 +66,6 @@ export default function DatePicker({ label = 'Date', onChange, onNavigate, ...pr
       observer?.disconnect();
       calendar.hidePopover?.();
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter((item) => item !== sheet);
-      document.removeEventListener('pointerdown', dismiss, true);
       window.removeEventListener('resize', position);
       window.removeEventListener('scroll', position, true);
       window.visualViewport?.removeEventListener('resize', position);

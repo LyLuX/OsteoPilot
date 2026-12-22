@@ -112,3 +112,12 @@ test('champ désactivé : aucune ouverture ; Échap ouvert ne remonte pas à la 
   fireEvent.keyDown(control, { key: 'Escape' });
   expect(parent).not.toHaveBeenCalled();
 });
+
+test('un clic extérieur sans changement de focus referme le menu', async () => {
+  render(<Form />);
+  const control = screen.getByRole('combobox', { name: 'Patient' });
+  await userEvent.click(control);
+  expect(control).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(document.body);
+  expect(control).toHaveAttribute('aria-expanded', 'false');
+});

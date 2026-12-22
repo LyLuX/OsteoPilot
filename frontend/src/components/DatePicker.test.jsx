@@ -84,3 +84,12 @@ test('le calendrier tient dans une fenêtre de 320 px et au-dessus du clavier vi
   expect(position.top).toBeGreaterThanOrEqual(8);
   expect(position.top + Math.min(460, position.maxHeight)).toBeLessThanOrEqual(492);
 });
+
+test('un clic extérieur sans changement de focus referme le menu', async () => {
+  render(<Form />);
+  const control = screen.getByRole('button', { name: 'Calendrier : Date' });
+  await userEvent.click(control);
+  expect(control).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(document.body);
+  expect(control).toHaveAttribute('aria-expanded', 'false');
+});

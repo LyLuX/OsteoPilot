@@ -1,3 +1,4 @@
+import useOutsideClick from './useOutsideClick.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFieldValidation } from './BootstrapForm.jsx';
 const normalized = (value) =>
@@ -67,14 +68,7 @@ export default function ScrollableSelect({
         ?.querySelector('[data-index="' + active + '"]')
         ?.scrollIntoView?.({ block: 'nearest' });
   }, [expanded, active]);
-  useEffect(() => {
-    if (!expanded) return undefined;
-    const close = (event) => {
-      if (!root.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [expanded]);
+  useOutsideClick(root, expanded, setOpen, true);
   const keydown = (event) => {
     const count = options.length;
     if (event.key === 'Tab') {

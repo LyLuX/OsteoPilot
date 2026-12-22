@@ -58,6 +58,10 @@ describe('FilterPanel', () => {
     expect(fields).not.toBeVisible();
     await user.click(toggle);
     expect(screen.getByRole('searchbox')).toHaveValue('pompe');
+    await user.click(document.body);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(screen.getByRole('searchbox')).toHaveValue('pompe');
   });
 
   it('keeps desktop filters visible and restores visibility after resizing', () => {

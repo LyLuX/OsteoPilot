@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, vi, test, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import DashboardPage from './DashboardPage.jsx';
 import userEvent from '@testing-library/user-event';
 import { NotificationProvider } from '../notifications/Notifications.jsx';
@@ -666,3 +667,26 @@ test.each(['week', 'month'])(
     expect(screen.queryByRole('region', { name })).not.toBeInTheDocument();
   },
 );
+
+test('le repère du jour reste visible quand la légende des paiements est masquée', async () => {
+  await show();
+  const style = document.createElement('style');
+  style.textContent = readFileSync(import.meta.dirname + '/../styles/app.css', 'utf8');
+  document.head.append(style);
+  try {
+    const foot = within(document.querySelector('.calendar-foot'));
+    const today = foot.getByText('Aujourd’hui');
+    const legend = foot.getByLabelText('Légende des moyens de paiement');
+    const toggle = screen.getByRole('switch', { name: 'Détail par moyen de paiement' });
+    expect(today).toBeVisible();
+    expect(legend).not.toBeVisible();
+    fireEvent.click(toggle);
+    expect(today).toBeVisible();
+    expect(legend).toBeVisible();
+    fireEvent.click(toggle);
+    expect(today).toBeVisible();
+    expect(legend).not.toBeVisible();
+  } finally {
+    style.remove();
+  }
+});
