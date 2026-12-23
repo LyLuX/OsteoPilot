@@ -293,7 +293,7 @@ test('Déposer ouvre le bordereau ; impression, coche verte puis annulation remp
 
 test('paiement déposé : annulation soumise au droit d’annulation, suppression toujours absente', async () => {
   records = [{ ...records[0], bankDeposited: true }];
-  mocks.can.mockImplementation((permission) => permission !== 'payments.deposit.cancel');
+  mocks.can.mockImplementation((permission) => permission !== 'payments.deposit.cancel.paiement');
   show();
   const table = await screen.findByRole('table');
   expect(within(table).getByRole('img', { name: 'Paiement déposé' })).toBeInTheDocument();
@@ -540,14 +540,14 @@ test('historique accessible sans sélection et avec le droit propre à l’histo
 
 test('déposer et annuler sont commandés par des permissions distinctes', async () => {
   mocks.can.mockImplementation((permission) =>
-    ['payments.read', 'payments.deposit.cancel'].includes(permission),
+    ['payments.read', 'payments.deposit.cancel.deposit'].includes(permission),
   );
   records[0].bankDeposited = true;
   show();
   await screen.findByRole('table');
   expect(screen.queryByRole('button', { name: 'Déposer' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Historique des dépôts' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Annuler le dépôt' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Annuler le dépôt' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Paiements en espèces' }));
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Annuler les dépôts' })).toBeEnabled(),
@@ -564,5 +564,17 @@ test('déposant sans annulation : commande d’annulation absente, aucun chargem
   expect(screen.queryByRole('button', { name: 'Annuler les dépôts' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Annuler le dépôt' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Paiements en espèces' }));
+  expect(mocks.get).not.toHaveBeenCalledWith('/payments/deposits/cancellable', expect.anything());
+});
+
+test('le droit individuel ne permet aucune annulation groupée', async () => {
+  mocks.can.mockImplementation((p) =>
+    ['payments.read', 'payments.deposit.cancel.paiement'].includes(p),
+  );
+  records[0].bankDeposited = true;
+  show();
+  await screen.findByRole('table');
+  expect(screen.getByRole('button', { name: 'Annuler le dépôt' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Annuler les dépôts' })).not.toBeInTheDocument();
   expect(mocks.get).not.toHaveBeenCalledWith('/payments/deposits/cancellable', expect.anything());
 });

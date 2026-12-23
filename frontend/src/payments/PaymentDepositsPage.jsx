@@ -41,7 +41,7 @@ export default function PaymentDepositsPage() {
     '/payments/deposits/cancellable',
     { method: selection.method },
     can('payments.read') &&
-      can('payments.deposit.cancel') &&
+      can('payments.deposit.cancel.deposit') &&
       Boolean(selection.method) &&
       !printData,
   );
@@ -92,7 +92,7 @@ export default function PaymentDepositsPage() {
       <PaymentDepositPrintPage
         data={printData}
         readOnly={Boolean(printData.archived)}
-        canReprint={can('payments.deposits.reprint')}
+        canReprint={can('payments.deposits.read') && can('payments.deposits.reprint')}
         canDeposit={can('payments.deposit')}
         backLabel={printData.archived ? 'Retour à l’historique' : 'Retour aux paiements'}
         onBack={() => {
@@ -105,6 +105,11 @@ export default function PaymentDepositsPage() {
   if (historyOpen)
     return (
       <PaymentDepositHistoryPage
+        onCancelled={() => {
+          resource.reload();
+          cancellable.reload();
+          setSelection(emptySelection());
+        }}
         onBack={() => setHistoryOpen(false)}
         onPrint={(data) => setPrintData({ ...data, archived: true })}
       />
@@ -127,7 +132,7 @@ export default function PaymentDepositsPage() {
                     type="checkbox"
                     className="form-check-input"
                     disabled={
-                      !(can('payments.deposit') || can('payments.deposit.cancel')) ||
+                      !(can('payments.deposit') || can('payments.deposit.cancel.deposit')) ||
                       !methodAvailable(method)
                     }
                     checked={
@@ -191,7 +196,7 @@ export default function PaymentDepositsPage() {
                   Déposer
                 </button>
               )}
-              {can('payments.deposit.cancel') && (
+              {can('payments.deposit.cancel.deposit') && (
                 <button
                   type="button"
                   className="btn btn-outline-warning"
@@ -241,7 +246,7 @@ export default function PaymentDepositsPage() {
                     <th scope="col">Type de paiement</th>
                     <th scope="col">Montant</th>
                     <th scope="col">Dépôt</th>
-                    {(can('payments.delete') || can('payments.deposit.cancel')) && (
+                    {(can('payments.delete') || can('payments.deposit.cancel.paiement')) && (
                       <th scope="col" className="payment-actions-column">
                         Actions
                       </th>
@@ -319,12 +324,12 @@ export default function PaymentDepositsPage() {
                           <PaymentDepositBadge payment={payment} />
                         )}
                       </td>
-                      {(can('payments.delete') || can('payments.deposit.cancel')) && (
+                      {(can('payments.delete') || can('payments.deposit.cancel.paiement')) && (
                         <td data-label="Actions">
                           {['cash', 'cheque'].includes(payment.method) && payment.bankDeposited ? (
                             <PaymentDepositControl
                               payment={payment}
-                              canUpdate={can('payments.deposit.cancel')}
+                              canUpdate={can('payments.deposit.cancel.paiement')}
                               compact
                               disabled={busy}
                               onBusyChange={setBusy}

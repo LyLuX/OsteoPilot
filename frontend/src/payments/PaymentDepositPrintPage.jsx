@@ -8,6 +8,7 @@ import metadata from '../../package.json';
 import '../styles/payment-print.css';
 
 function DepositSheet({ data }) {
+  const cancelledCount = data.cancelledCount ?? 0;
   const columns = data.method === 'cheque' ? 4 : 3;
   return (
     <article className="deposit-print-sheet">
@@ -32,6 +33,15 @@ function DepositSheet({ data }) {
                     }).format(new Date(data.createdAt))}
                   </p>
                 )}
+                {cancelledCount > 0 && (
+                  <p>
+                    <strong>
+                      {cancelledCount === data.items.length
+                        ? 'Dépôt annulé'
+                        : 'Dépôt partiellement annulé'}
+                    </strong>
+                  </p>
+                )}
                 {data.reconstructed && (
                   <p>Bordereau reconstitué à partir des informations disponibles.</p>
                 )}
@@ -47,8 +57,14 @@ function DepositSheet({ data }) {
         </thead>
         <tbody>
           {data.items.map((payment) => (
-            <tr key={payment.id}>
+            <tr
+              key={payment.id}
+              className={payment.cancelled ? 'deposit-line-cancelled' : undefined}
+            >
               <td>
+                {payment.cancelled && (
+                  <span className="visually-hidden">Dépôt annulé pour ce paiement. </span>
+                )}
                 {payment.patient.lastName} {payment.patient.firstName}
               </td>
               <td>{payment.date.split('-').reverse().join('/')}</td>
@@ -60,10 +76,24 @@ function DepositSheet({ data }) {
             <td colSpan={columns} className="deposit-print-summary-cell">
               <div className="deposit-print-summary">
                 <div className="deposit-print-count">
-                  Nombre de paiements <strong>{data.items.length}</strong>
+                  Nombre de paiements{' '}
+                  <strong>
+                    {data.items.length - cancelledCount}
+                    {cancelledCount > 0 && ' sur ' + data.items.length}
+                  </strong>
                 </div>
+                {cancelledCount > 0 && (
+                  <>
+                    <div className="deposit-print-count">
+                      Montant initial <strong>{formatMoney(data.totalCents)}</strong>
+                    </div>
+                    <div className="deposit-print-count">
+                      Montant annulé <strong>{formatMoney(data.cancelledCents)}</strong>
+                    </div>
+                  </>
+                )}
                 <div className="deposit-print-total">
-                  Montant total <strong>{formatMoney(data.totalCents)}</strong>
+                  Montant total <strong>{formatMoney(data.netCents ?? data.totalCents)}</strong>
                 </div>
               </div>
             </td>
@@ -134,6 +164,10 @@ export default function PaymentDepositPrintPage({
           if (result.slip) setSavedData(result.slip);
           setCommitted(true);
         });
+      } else if (savedData.id) {
+        const updated = await task.run(() => api.get('/payments/deposits/history/' + savedData.id));
+        if (!updated) return;
+        flushSync(() => setSavedData(updated));
       }
       await task.run(async () => {
         try {

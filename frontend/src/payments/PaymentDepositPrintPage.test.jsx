@@ -2,10 +2,10 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import PaymentDepositPrintPage from './PaymentDepositPrintPage.jsx';
 import { NotificationProvider } from '../notifications/Notifications.jsx';
-const mocks = vi.hoisted(() => ({ post: vi.fn() }));
+const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock('../api/client.js', async (original) => ({
   ...(await original()),
-  api: { post: mocks.post },
+  api: { post: mocks.post, get: mocks.get },
 }));
 const data = {
   method: 'cash',
@@ -200,5 +200,49 @@ test('document historique sans droit de réimpression : aucune commande d’impr
   show({ readOnly: true, canReprint: false });
   expect(screen.queryByRole('button', { name: 'Réimprimer' })).not.toBeInTheDocument();
   expect(mocks.post).not.toHaveBeenCalled();
+  expect(window.print).not.toHaveBeenCalled();
+});
+
+test('réimpression : actualise les annulations, barre les lignes et déduit leur montant une seule fois', async () => {
+  const partial = {
+    ...data,
+    id: 'slip-a',
+    cancelledCount: 1,
+    cancelledCents: 101,
+    netCents: 202,
+    items: data.items.map((item, i) => ({ ...item, cancelled: i === 0 })),
+  };
+  show({ data: partial, readOnly: true });
+  for (const sheet of document.querySelectorAll('.deposit-print-sheet')) {
+    expect(sheet).toHaveTextContent('Dépôt partiellement annulé');
+    expect(sheet.querySelectorAll('.deposit-line-cancelled')).toHaveLength(1);
+    expect(sheet.querySelector('.deposit-line-cancelled')).toHaveTextContent('Exemple Fictif');
+    expect(sheet.querySelector('.deposit-print-summary')).toHaveTextContent(
+      /Montant initial 3,03 €\s*Montant annulé 1,01 €\s*Montant total 2,02 €/,
+    );
+  }
+  mocks.get.mockResolvedValueOnce({
+    ...partial,
+    cancelledCount: 2,
+    cancelledCents: 303,
+    netCents: 0,
+    items: data.items.map((item) => ({ ...item, cancelled: true })),
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Réimprimer' }));
+  await waitFor(() => expect(window.print).toHaveBeenCalledOnce());
+  expect(mocks.get).toHaveBeenCalledWith('/payments/deposits/history/slip-a');
+  expect(mocks.post).not.toHaveBeenCalled();
+  const printed = document.querySelector('.deposit-printable');
+  expect(printed).toHaveTextContent('Dépôt annulé');
+  expect(printed.querySelectorAll('.deposit-line-cancelled')).toHaveLength(2);
+  expect(printed).toHaveTextContent('Montant annulé 3,03 €');
+  expect(printed).toHaveTextContent('Montant total 0 €');
+});
+
+test('la réimpression ne lance pas une impression périmée si la lecture échoue', async () => {
+  mocks.get.mockRejectedValueOnce(new Error('Indisponible'));
+  show({ data: { ...data, id: 'slip-a' }, readOnly: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Réimprimer' }));
+  await screen.findByRole('alert');
   expect(window.print).not.toHaveBeenCalled();
 });

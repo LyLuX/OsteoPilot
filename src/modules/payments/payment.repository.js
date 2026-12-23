@@ -1,4 +1,4 @@
-import { Op, fn, col } from 'sequelize';
+import { Op, fn, col, QueryTypes } from 'sequelize';
 import { requireTransaction } from '../../core/database/transaction.js';
 const attributes = [
   'id',
@@ -36,6 +36,43 @@ export class PaymentRepository {
       ],
       limit: query.limit,
       offset: (query.page - 1) * query.limit,
+      transaction,
+    });
+  }
+  slipChanges(ids, transaction) {
+    requireTransaction(transaction);
+    if (!ids.length) return [];
+    // Ne projeter aucune identité de patient pour la liste paginée.
+    return this.models.DepositSlips.sequelize.query(
+      `SELECT s.id AS slipId, line.paymentId, line.amountCents, line.depositVersion,
+              p.version AS currentVersion, p.bankDeposited, s.reconstructed, s.createdAt
+       FROM DepositSlips s
+       JOIN JSON_TABLE(s.items, '$[*]' COLUMNS (
+         paymentId CHAR(36) PATH '$.id',
+         amountCents INT UNSIGNED PATH '$.amountCents',
+         depositVersion INT UNSIGNED PATH '$.version'
+       )) AS line ON TRUE
+       LEFT JOIN Payments p ON p.id = line.paymentId
+       WHERE s.id IN (:ids)
+         AND (s.reconstructed = 1 OR p.id IS NULL OR p.version <> line.depositVersion OR p.bankDeposited = 0)`,
+      { replacements: { ids }, type: QueryTypes.SELECT, transaction },
+    );
+  }
+  cancellationHistory(ids, transaction) {
+    requireTransaction(transaction);
+    return this.models.AuditLogs.findAll({
+      attributes: [
+        'entityId',
+        [fn('COUNT', col('id')), 'cancellations'],
+        [fn('MAX', col('createdAt')), 'lastCancellation'],
+      ],
+      where: {
+        entity: 'payment',
+        action: 'payments.bank-deposit.unmark',
+        entityId: { [Op.in]: ids },
+      },
+      group: ['entityId'],
+      raw: true,
       transaction,
     });
   }

@@ -7,6 +7,13 @@ export const paymentDepositInput = z
 export const paymentDeleteInput = z
   .object({ version: z.number().int().min(1).max(4294967295), confirmed: z.literal(true) })
   .strict();
+export const depositSlipCancelInput = z
+  .object({
+    confirmed: z.literal(true),
+    count: z.number().int().min(1).max(5000),
+    netCents: z.number().int().min(1).max(499999995000),
+  })
+  .strict();
 export const depositSlipDeleteInput = z.object({ confirmed: z.literal(true) }).strict();
 export const depositHistoryQuery = z.object({ ...paging }).strict();
 export const patientPaymentsQuery = z.object({ ...paging }).strict();

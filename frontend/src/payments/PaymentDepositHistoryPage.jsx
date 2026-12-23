@@ -10,10 +10,29 @@ import {
   Pagination,
   useTask,
 } from '../components/shared.jsx';
+import { createRequestId } from '../api/request-id.js';
 import { api } from '../api/client.js';
 import { formatMoney, paymentMethods } from './money.js';
 import PaymentMethodIcon from './PaymentMethodIcon.jsx';
-export default function PaymentDepositHistoryPage({ onBack, onPrint }) {
+function SlipStatus({ slip }) {
+  const full = slip.cancelledCount === slip.paymentCount;
+  if (!slip.cancelledCount && !slip.reconstructed)
+    return <span className="status-badge">Original</span>;
+  return (
+    <div className="d-flex flex-wrap gap-1">
+      {slip.cancelledCount > 0 && (
+        <span className={full ? 'status-badge inactive' : 'status-badge tone-warning'}>
+          {full ? 'Annulé' : 'Partiellement annulé'}
+        </span>
+      )}
+      {slip.reconstructed && (
+        <span className="status-badge deposit-slip-reconstructed">Reconstitué</span>
+      )}
+    </div>
+  );
+}
+
+export default function PaymentDepositHistoryPage({ onBack, onPrint, onCancelled }) {
   const { can } = useAuth();
   const { page, setPage, limit, setLimit } = usePagination(5);
   const resource = useResource(
@@ -25,7 +44,11 @@ export default function PaymentDepositHistoryPage({ onBack, onPrint }) {
   const [opening, setOpening] = useState(null);
   const [deleteRequest, setDeleteRequest] = useState(null);
   const deleting = useRef(false);
-  const hasActions = can('payments.deposits.reprint') || can('payments.deposits.delete');
+  const [cancelRequest, setCancelRequest] = useState(null);
+  const cancelling = useRef(false);
+  const canCancel = can('payments.deposit.cancel.deposit');
+  const hasActions =
+    canCancel || can('payments.deposits.reprint') || can('payments.deposits.delete');
   const ready = resource.current && !resource.loading && !resource.error && resource.data;
   return (
     <>
@@ -76,16 +99,21 @@ export default function PaymentDepositHistoryPage({ onBack, onPrint }) {
                         </span>
                       </span>
                     </td>
-                    <td data-label="Paiements">{slip.paymentCount}</td>
-                    <td data-label="Montant total">{formatMoney(slip.totalCents)}</td>
+                    <td data-label="Paiements">
+                      {slip.cancelledCount
+                        ? slip.paymentCount - slip.cancelledCount + ' sur ' + slip.paymentCount
+                        : slip.paymentCount}
+                    </td>
+                    <td data-label="Montant total">
+                      {formatMoney(slip.netCents ?? slip.totalCents)}
+                      {slip.cancelledCount > 0 && (
+                        <small className="d-block muted">
+                          {formatMoney(slip.cancelledCents)} annulés
+                        </small>
+                      )}
+                    </td>
                     <td data-label="Statut">
-                      <span
-                        className={
-                          'status-badge' + (slip.reconstructed ? ' deposit-slip-reconstructed' : '')
-                        }
-                      >
-                        {slip.reconstructed ? 'Reconstitué' : 'Original'}
-                      </span>
+                      <SlipStatus slip={slip} />
                     </td>
                     {hasActions && (
                       <td data-label="Actions">
@@ -141,6 +169,37 @@ export default function PaymentDepositHistoryPage({ onBack, onPrint }) {
                               )}
                             </button>
                           )}
+                          {canCancel && slip.netCents > 0 && (
+                            <button
+                              type="button"
+                              className="btn btn-outline-warning deposit-slip-cancel-button"
+                              title="Annuler ce dépôt"
+                              aria-label={
+                                'Annuler le dépôt du ' +
+                                new Intl.DateTimeFormat('fr-FR', {
+                                  dateStyle: 'short',
+                                  timeStyle: 'short',
+                                  timeZone: 'Europe/Paris',
+                                }).format(new Date(slip.createdAt))
+                              }
+                              disabled={task.busy}
+                              onClick={() => setCancelRequest({ ...slip, key: createRequestId() })}
+                            >
+                              <svg
+                                width="20"
+                                height="20"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d="M4 10a8 8 0 1 1 1 8M4 4v6h6" />
+                              </svg>
+                            </button>
+                          )}
                           {slip.reconstructed && can('payments.deposits.delete') && (
                             <button
                               type="button"
@@ -186,6 +245,75 @@ export default function PaymentDepositHistoryPage({ onBack, onPrint }) {
           itemLabel="dépôt(s)"
         />
       </Panel>
+      {cancelRequest && (
+        <ConfirmDialog
+          title="Annuler ce dépôt ?"
+          tone="warning"
+          busy={task.busy}
+          onCancel={(event) => {
+            if (cancelling.current) event?.preventDefault();
+            else setCancelRequest(null);
+          }}
+          onConfirm={async () => {
+            if (cancelling.current) return;
+            cancelling.current = true;
+            try {
+              const result = await task.run(
+                async () => {
+                  try {
+                    return await api.post(
+                      '/payments/deposits/history/' + cancelRequest.id + '/cancel',
+                      {
+                        confirmed: true,
+                        count: cancelRequest.paymentCount - cancelRequest.cancelledCount,
+                        netCents: cancelRequest.netCents,
+                      },
+                      { headers: { 'Idempotency-Key': cancelRequest.key } },
+                    );
+                  } catch (error) {
+                    if ([404, 409].includes(error.response?.status)) {
+                      setCancelRequest(null);
+                      resource.reload();
+                    }
+                    throw error;
+                  }
+                },
+                'Dépôt annulé.',
+                'warning',
+              );
+              if (result) {
+                setCancelRequest(null);
+                resource.reload();
+                onCancelled?.();
+              }
+            } finally {
+              cancelling.current = false;
+            }
+          }}
+        >
+          Dépôt {cancelRequest.method === 'cash' ? 'en espèces' : 'par chèque'} du{' '}
+          {new Intl.DateTimeFormat('fr-FR', {
+            dateStyle: 'short',
+            timeStyle: 'short',
+            timeZone: 'Europe/Paris',
+          }).format(new Date(cancelRequest.createdAt))}
+          <br />
+          Montant initial de {formatMoney(cancelRequest.totalCents)} pour{' '}
+          {cancelRequest.paymentCount} paiement{cancelRequest.paymentCount > 1 ? 's' : ''}.
+          {cancelRequest.cancelledCount > 0 && (
+            <> Déjà annulé : {formatMoney(cancelRequest.cancelledCents)}.</>
+          )}
+          <br />
+          <strong>
+            À annuler : {formatMoney(cancelRequest.netCents)} (
+            {cancelRequest.paymentCount - cancelRequest.cancelledCount} paiement
+            {cancelRequest.paymentCount - cancelRequest.cancelledCount > 1 ? 's' : ''}).
+          </strong>
+          <br />
+          Les paiements concernés seront de nouveau disponibles pour un dépôt. Le bordereau sera
+          conservé.
+        </ConfirmDialog>
+      )}
       {deleteRequest && (
         <ConfirmDialog
           title="Supprimer ce bordereau reconstitué ?"

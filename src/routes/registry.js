@@ -9,6 +9,7 @@ import {
   paymentDepositBatch,
   depositHistoryQuery,
   depositSlipDeleteInput,
+  depositSlipCancelInput,
   paymentDepositCancelQuery,
   paymentDepositCancelInput,
   paymentSummaryQuery,
@@ -40,14 +41,25 @@ export const routes = [
     permission: 'payments.deposits.read',
     query: depositHistoryQuery,
     action: 'paymentDepositHistory',
-    summary: 'Lister les bordereaux archivés, du plus récent au plus ancien, avec pagination',
+    summary:
+      'Lister les bordereaux et leurs annulations, du plus récent au plus ancien, avec pagination',
   },
   {
     method: 'get',
     path: '/payments/deposits/history/:id',
     permission: 'payments.deposits.reprint',
     action: 'paymentDepositSlip',
-    summary: 'Lire un bordereau archivé pour réimpression sans modifier les paiements',
+    summary:
+      'Lire un bordereau et ses lignes annulées pour réimpression sans modifier les paiements',
+  },
+  {
+    method: 'post',
+    path: '/payments/deposits/history/:id/cancel',
+    permission: 'payments.deposit.cancel.deposit',
+    body: depositSlipCancelInput,
+    idempotent: true,
+    action: 'paymentDepositSlipCancel',
+    summary: 'Annuler les lignes encore déposées sur un seul bordereau',
   },
   {
     method: 'delete',
@@ -61,7 +73,7 @@ export const routes = [
   {
     method: 'get',
     path: '/payments/deposits/cancellable',
-    permission: 'payments.deposit.cancel',
+    permission: 'payments.deposit.cancel.deposit',
     query: paymentDepositCancelQuery,
     action: 'paymentDepositsCancellable',
     summary: 'Lire les UUID et versions de tous les dépôts du type choisi ; payments.read requis',
@@ -69,7 +81,7 @@ export const routes = [
   {
     method: 'post',
     path: '/payments/deposits/cancel',
-    permission: 'payments.deposit.cancel',
+    permission: 'payments.deposit.cancel.deposit',
     body: paymentDepositCancelInput,
     idempotent: true,
     action: 'paymentDepositsCancel',
@@ -155,7 +167,7 @@ export const routes = [
   {
     method: 'patch',
     path: '/payments/:id/bank-deposit',
-    permission: 'payments.deposit.cancel',
+    permission: 'payments.deposit.cancel.paiement',
     body: paymentDepositInput,
     action: 'paymentBankDeposit',
     summary:

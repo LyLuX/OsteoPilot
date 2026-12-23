@@ -1,6 +1,6 @@
 # OsteoPilot
 
-OsteoPilot **0.13.2** gère la patientèle d’un cabinet unique : connexion,
+OsteoPilot **0.14.0** gère la patientèle d’un cabinet unique : connexion,
 calendrier mensuel des paiements, coordonnées administratives des patients,
 import/export CSV, utilisateurs, rôles, permissions, paramètres et historique.
 
@@ -396,7 +396,7 @@ dépôt via une flèche. Une coche verte remplace les cases des paiements dépos
 Annuler les dépôts annule, après confirmation, tous les dépôts du type sélectionné
 sur toutes les pages. Le bouton reste désactivé tant qu’aucun dépôt correspondant
 n’existe ou que leur lecture est en cours ou en erreur. La mutation exige les
-droits payments.deposit.cancel et payments.read, une confirmation, les versions exactes et une clé
+droits payments.deposit.cancel.deposit et payments.read, une confirmation, les versions exactes et une clé
 idempotente ; les audits et annulations sont atomiques, sans modifier les montants.
 
 L’historique des dépôts est accessible à côté de Déposer et Annuler les dépôts.
@@ -409,7 +409,21 @@ d’identité d’origine n’étaient pas conservées. Les lots incomplets ne s
 recréés. Les archives restent disponibles après annulation ou suppression d’un
 paiement. Appliquer db:migrate après diagnostic et vérifier db:schema:check.
 
-Les bordereaux portent les statuts Original (archivé lors du dépôt) ou Reconstitué.
+Le statut du dépôt devient « Partiellement annulé » puis « Annulé » lorsque
+toutes ses lignes sont annulées. L’historique indique le nombre de paiements
+restants et le montant net. La réimpression barre les lignes annulées et
+détaille le montant initial, le montant annulé et le total restant. Un nouveau
+dépôt du même paiement ne réactive pas son ancien bordereau.
+Le bouton « Annuler ce dépôt » dans l’historique annule uniquement les lignes
+encore actives sur le bordereau choisi. Vérifier le nombre et le solde avant
+confirmation. L’accès exige payments.read, payments.deposits.read et
+payments.deposit.cancel.deposit. Ce dernier droit autorise aussi l’annulation
+globale par moyen de paiement avec payments.read. Pour l’annulation individuelle,
+attribuer payments.deposit.cancel.paiement avec payments.read.
+La migration 012 remplace le droit commun payments.deposit.cancel par les deux
+droits pour les rôles qui le détenaient. La suppression d’un paiement reste distincte.
+
+La mention « Reconstitué » reste visible quelle que soit la situation du dépôt.
 Seuls les reconstitués sont supprimables, après confirmation et avec
 payments.deposits.delete ; les paiements restent conservés. La migration 010 ajoute
 les droits payments.deposit.cancel, payments.deposits.read, payments.deposits.reprint

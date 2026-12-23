@@ -108,6 +108,7 @@ test('migration des règlements depuis le schéma initial : informations du cabi
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
           '202612220011-theme-permission.js',
+          '202612230012-split-deposit-cancellation.js',
         ],
       },
       { transaction },
@@ -1307,6 +1308,7 @@ test('migration du dépôt depuis des paiements existants : montants préservés
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
           '202612220011-theme-permission.js',
+          '202612230012-split-deposit-cancellation.js',
         ],
       },
       { transaction },
@@ -1472,6 +1474,7 @@ test('migration de la vue initiale : mois par défaut et préférences préserv�
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
           '202612220011-theme-permission.js',
+          '202612230012-split-deposit-cancellation.js',
         ],
       },
       { transaction },
@@ -2416,8 +2419,18 @@ test('historique des dépôts : archive atomique immuable, lecture seule et cont
   const state = await snapshot();
   const detail = await get('/api/v1/payments/deposits/history/' + archived.id);
   expect(detail.status).toBe(200);
-  expect(detail.body.data).toEqual(archived);
-  expect(await payments.depositSlip(reader.session.token, archived.id)).toEqual(archived);
+  const cancelled = {
+    ...archived,
+    cancelledCount: 1,
+    cancelledCents: 101,
+    netCents: 0,
+    items: [{ ...archived.items[0], cancelled: true }],
+  };
+  expect(detail.body.data).toEqual(cancelled);
+  expect(await payments.depositSlip(reader.session.token, archived.id)).toEqual(cancelled);
+  expect((await db.models.DepositSlips.findByPk(archived.id)).items[0]).not.toHaveProperty(
+    'cancelled',
+  );
   expect(await snapshot()).toEqual(state);
   const audit = await db.models.AuditLogs.findOne({
     where: { action: 'payments.deposit-slip.create', entityId: archived.id },
@@ -2425,6 +2438,86 @@ test('historique des dépôts : archive atomique immuable, lecture seule et cont
   });
   expect(audit.count).toBe(1);
   expect(JSON.stringify(audit)).not.toMatch(/0012345|chequeNumber|firstName|cabinetName/);
+});
+
+test('historique : annulation partielle puis totale, redépôt indépendant et annulation groupée', async () => {
+  await acceptMethod('cash');
+  const patient = await paymentPatient();
+  const { token, csrfToken } = session;
+  const create = (amountCents) =>
+    payments.create(token, csrfToken, paymentValues(patient.id, { amountCents }), randomUUID());
+  const a = await create(101);
+  const b = await create(202);
+  const deposit = async (...rows) =>
+    (
+      await payments.depositBatch(
+        token,
+        csrfToken,
+        {
+          method: 'cash',
+          items: rows.map(({ id, version }) => ({ id, version })),
+        },
+        randomUUID(),
+      )
+    ).slip;
+  const original = await deposit(a, b);
+  const detail = () => payments.depositSlip(token, original.id);
+  const summary = async () =>
+    (await payments.depositHistory(token, { limit: 100 })).items.find((s) => s.id === original.id);
+  expect(await detail()).toEqual(original);
+  const released = await payments.setBankDeposit(token, csrfToken, a.id, {
+    bankDeposited: false,
+    version: 2,
+  });
+  const partial = { totalCents: 303, cancelledCount: 1, cancelledCents: 101, netCents: 202 };
+  expect(await summary()).toMatchObject(partial);
+  expect((await detail()).items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: a.id, cancelled: true }),
+      expect.objectContaining({ id: b.id, cancelled: false }),
+    ]),
+  );
+  const next = await deposit(released);
+  expect(await detail()).toMatchObject(partial);
+  expect(await payments.depositSlip(token, next.id)).toMatchObject({
+    cancelledCount: 0,
+    netCents: 101,
+  });
+  const batch = await payments.cancellableDeposits(token, { method: 'cash' });
+  await payments.cancelDeposits(token, csrfToken, { ...batch, confirmed: true }, randomUUID());
+  const full = { totalCents: 303, cancelledCount: 2, cancelledCents: 303, netCents: 0 };
+  expect(await summary()).toMatchObject(full);
+  expect(await detail()).toMatchObject(full);
+  expect((await detail()).items.every((line) => line.cancelled)).toBe(true);
+  expect(await payments.depositSlip(token, next.id)).toMatchObject({
+    cancelledCount: 1,
+    netCents: 0,
+  });
+});
+
+test('la suppression seule ne vaut pas annulation du dernier dépôt après un redépôt', async () => {
+  await acceptMethod('cash');
+  const { token, csrfToken } = session;
+  const patient = await paymentPatient();
+  const payment = await payments.create(token, csrfToken, paymentValues(patient.id), randomUUID());
+  const deposit = async (version) =>
+    (
+      await payments.depositBatch(
+        token,
+        csrfToken,
+        { method: 'cash', items: [{ id: payment.id, version }] },
+        randomUUID(),
+      )
+    ).slip;
+  const old = await deposit(1);
+  await payments.setBankDeposit(token, csrfToken, payment.id, { bankDeposited: false, version: 2 });
+  const latest = await deposit(3);
+  await payments.remove(token, csrfToken, payment.id, { version: 4, confirmed: true });
+  expect(await payments.depositSlip(token, old.id)).toMatchObject({
+    cancelledCount: 1,
+    netCents: 0,
+  });
+  expect(await payments.depositSlip(token, latest.id)).toEqual(latest);
 });
 
 test('archivage : panne après création du document annule dépôts, archive et idempotence', async () => {
@@ -2456,6 +2549,97 @@ test('archivage : panne après création du document annule dépôts, archive et
   expect((await db.models.Payments.findByPk(row.id)).bankDeposited).toBe(false);
 });
 
+test('annulation par bordereau : droits séparés, confirmation, redépôt, audit et reprise', async () => {
+  const single = (
+    await restrictedUser([
+      'payments.read',
+      'payments.deposits.read',
+      'payments.deposit.cancel.paiement',
+    ])
+  ).session;
+  const group = (
+    await restrictedUser([
+      'payments.read',
+      'payments.deposits.read',
+      'payments.deposit.cancel.deposit',
+    ])
+  ).session;
+  const noHistory = (await restrictedUser(['payments.read', 'payments.deposit.cancel.deposit']))
+    .session;
+  await acceptMethod('cash');
+  const patient = await paymentPatient();
+  const create = (amountCents) =>
+    payments.create(
+      session.token,
+      session.csrfToken,
+      paymentValues(patient.id, { amountCents }),
+      randomUUID(),
+    );
+  const a = await create(101),
+    b = await create(202),
+    c = await create(303);
+  const deposit = async (...rows) =>
+    (
+      await payments.depositBatch(
+        session.token,
+        session.csrfToken,
+        { method: 'cash', items: rows.map(({ id, version }) => ({ id, version })) },
+        randomUUID(),
+      )
+    ).slip;
+  const slip = await deposit(a, b, c);
+  const key = randomUUID();
+  const input = { confirmed: true, count: 2, netCents: 505 };
+  const send = (actor = group, body = input, k = key) =>
+    request(app)
+      .post('/api/v1/payments/deposits/history/' + slip.id + '/cancel')
+      .set('Origin', config.publicUrl)
+      .set('Cookie', 'osteopilot.access=' + actor.token)
+      .set('X-CSRF-Token', actor.csrfToken)
+      .set('Idempotency-Key', k)
+      .send(body);
+  const release = (actor) =>
+    payments.setBankDeposit(actor.token, actor.csrfToken, a.id, {
+      bankDeposited: false,
+      version: 2,
+    });
+  await expect(release(group)).rejects.toMatchObject({ status: 403 });
+  await expect(
+    payments.cancellableDeposits(single.token, { method: 'cash' }),
+  ).rejects.toMatchObject({ status: 403 });
+  const another = await deposit(await release(single));
+  expect((await send(single)).status).toBe(403);
+  expect((await send(noHistory)).status).toBe(403);
+  expect((await send({ ...group, csrfToken: 'invalid' })).status).toBe(403);
+  expect((await send(group, { ...input, confirmed: false })).status).toBe(422);
+  expect((await send(group, { ...input, count: 3, netCents: 606 })).status).toBe(409);
+  expect((await send(group, { ...input, netCents: 504 })).status).toBe(409);
+  const before = await snapshot();
+  const createAudit = db.models.AuditLogs.create.bind(db.models.AuditLogs);
+  const spy = jest.spyOn(db.models.AuditLogs, 'create').mockImplementation((values, options) => {
+    if (values.action === 'payments.deposit-slip.cancel') throw new Error('Panne audit annulation');
+    return createAudit(values, options);
+  });
+  await expect(
+    payments.cancelDepositSlip(group.token, group.csrfToken, slip.id, input, key),
+  ).rejects.toThrow('Panne audit annulation');
+  spy.mockRestore();
+  expect(await snapshot()).toEqual(before);
+  expect((await payments.depositSlip(session.token, slip.id)).netCents).toBe(505);
+  const response = await send();
+  expect(response.status).toBe(200);
+  expect(response.body.data).toEqual({ count: 2 });
+  expect((await send()).body.data).toEqual({ count: 2 });
+  expect((await send(group, input, randomUUID())).status).toBe(409);
+  expect((await payments.depositSlip(session.token, slip.id)).netCents).toBe(0);
+  expect(await payments.depositSlip(session.token, another.id)).toEqual(another);
+  expect(
+    await db.models.AuditLogs.count({
+      where: { action: 'payments.deposit-slip.cancel', entityId: slip.id, count: 2 },
+    }),
+  ).toBe(1);
+});
+
 test('permissions distinctes : dépôt, annulation, historique et réimpression contrôlés dans les services et les routes', async () => {
   const reader = await restrictedUser(['payments.read']);
   const history = await restrictedUser(['payments.read', 'payments.deposits.read']);
@@ -2465,7 +2649,7 @@ test('permissions distinctes : dépôt, annulation, historique et réimpression 
     'payments.deposits.reprint',
   ]);
   const depositor = await restrictedUser(['payments.read', 'payments.deposit']);
-  const canceller = await restrictedUser(['payments.read', 'payments.deposit.cancel']);
+  const canceller = await restrictedUser(['payments.read', 'payments.deposit.cancel.deposit']);
   await acceptMethod('cash');
   const patient = await paymentPatient();
   const row = await payments.create(
@@ -2641,7 +2825,26 @@ test('suppression bordereau : droit propre, confirmation, protection des origina
   expect(JSON.stringify(audit)).not.toMatch(/cabinetName|firstName|amountCents|chequeNumber/);
 });
 
+test('migration 012 : les titulaires du droit commun conservent les deux droits', async () => {
+  const names = ['payments.deposit.cancel.paiement', 'payments.deposit.cancel.deposit'];
+  const { role } = await restrictedUser(['payments.read', ...names]);
+  const assigned = async () =>
+    (
+      await db.models.Roles.findByPk(role.id, {
+        attributes: ['id'],
+        include: [
+          { model: db.models.Permissions, attributes: ['name'], through: { attributes: [] } },
+        ],
+      })
+    ).Permissions.map((p) => p.name).sort();
+  await undoMigration(db, { confirmDatabase: safeName });
+  expect(await assigned()).toEqual(['payments.deposit.cancel', 'payments.read']);
+  await migrate(db);
+  expect(await assigned()).toEqual([...names, 'payments.read'].sort());
+});
+
 test('migration 011 attribue le thème uniquement au rôle ADMIN et permet le retour arrière', async () => {
+  await undoMigration(db, { confirmDatabase: safeName }); // 012
   const where = { name: 'theme.toggle' };
   const admin = await db.models.Roles.findOne({ where: { system: true, name: 'ADMIN' } });
   await undoMigration(db, { confirmDatabase: safeName });
@@ -2660,6 +2863,7 @@ test('migration 011 attribue le thème uniquement au rôle ADMIN et permet le re
 test('migration 010 : droits ADMIN seulement, reprise sans doublon et attribution atomique', async () => {
   const role = await restrictedUser(['payments.read', 'payments.deposit']);
   const assigned = await db.models.RolePermissions.count({ where: { roleId: role.role.id } });
+  await undoMigration(db, { confirmDatabase: safeName }); // 012
   await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName });
   const spy = jest
@@ -2676,7 +2880,8 @@ test('migration 010 : droits ADMIN seulement, reprise sans doublon et attributio
   await checkSchema(db);
   expect(await db.models.RolePermissions.count({ where: { roleId: role.role.id } })).toBe(assigned);
   for (const name of [
-    'payments.deposit.cancel',
+    'payments.deposit.cancel.paiement',
+    'payments.deposit.cancel.deposit',
     'payments.deposits.read',
     'payments.deposits.reprint',
     'payments.deposits.delete',
@@ -2694,6 +2899,7 @@ test('migration 008 : colonne nullable, paiements préservés et reprise du DDL 
     order: [['id', 'ASC']],
     raw: true,
   });
+  await undoMigration(db, { confirmDatabase: safeName }); // 012
   await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009
@@ -2724,6 +2930,7 @@ test('migration 008 : colonne nullable, paiements préservés et reprise du DDL 
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
           '202612220011-theme-permission.js',
+          '202612230012-split-deposit-cancellation.js',
         ],
       },
       { transaction },
@@ -2791,6 +2998,7 @@ test('migration 007 : tarifs initiaux, reprise sans écrasement, down/up sans mo
     order: [['id', 'ASC']],
     raw: true,
   });
+  await undoMigration(db, { confirmDatabase: safeName }); // 012
   await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009
@@ -2825,6 +3033,7 @@ test('migration 007 : tarifs initiaux, reprise sans écrasement, down/up sans mo
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
           '202612220011-theme-permission.js',
+          '202612230012-split-deposit-cancellation.js',
         ],
       },
       { transaction },
@@ -2840,6 +3049,7 @@ test('migration 007 : tarifs initiaux, reprise sans écrasement, down/up sans mo
       raw: true,
     }),
   ).toEqual(values);
+  await undoMigration(db, { confirmDatabase: safeName }); // 012
   await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009
@@ -2854,6 +3064,7 @@ test('migration 007 : tarifs initiaux, reprise sans écrasement, down/up sans mo
 });
 
 test('migration 006 : droit de suppression ADMIN, down/up et transaction sans attribution partielle', async () => {
+  await undoMigration(db, { confirmDatabase: safeName }); // 012
   await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009
@@ -2876,6 +3087,7 @@ test('migration 006 : droit de suppression ADMIN, down/up et transaction sans at
 });
 
 test('down : verrou partagé, historique inconnu et échec DDL sans retrait de l’historique', async () => {
+  await undoMigration(db, { confirmDatabase: safeName }); // 012
   await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009
@@ -2961,6 +3173,7 @@ test('migration 009 : récupération explicite des anciens lots complets, repris
     order: [['id', 'ASC']],
     raw: true,
   });
+  await undoMigration(db, { confirmDatabase: safeName }); // 012
   await undoMigration(db, { confirmDatabase: safeName }); // 011
   await undoMigration(db, { confirmDatabase: safeName }); // 010
   await undoMigration(db, { confirmDatabase: safeName }); // 009 only
@@ -2991,6 +3204,7 @@ test('migration 009 : récupération explicite des anciens lots complets, repris
           '202611070009-deposit-slips.js',
           '202611070010-deposit-action-permissions.js',
           '202612220011-theme-permission.js',
+          '202612230012-split-deposit-cancellation.js',
         ],
       },
       { transaction },
@@ -3063,7 +3277,7 @@ test('rôles : tri global par permissions décroissantes, égalités stables et 
   await verify();
 });
 
-test('down/up des onze migrations : colonnes, données conservées, permissions et reconstruction complète', async () => {
+test('down/up des douze migrations : colonnes, données conservées, permissions et reconstruction complète', async () => {
   const qi = db.sequelize.getQueryInterface();
   const undo = () => undoMigration(db, { confirmDatabase: safeName });
   const original = await inspectDatabase(db);
@@ -3071,6 +3285,7 @@ test('down/up des onze migrations : colonnes, données conservées, permissions 
   const patientsBefore = await db.models.Patients.count();
   const paymentsBefore = await db.models.Payments.count();
   expect(paymentsBefore).toBeGreaterThan(0);
+  await undo(); // 012
   await undo(); // 011
   await undo(); // 010
   await undo(); // 009
@@ -3085,6 +3300,7 @@ test('down/up des onze migrations : colonnes, données conservées, permissions 
     ...settingsBefore,
     defaultCalendarView: 'month',
   });
+  await undo(); // 012
   await undo(); // 011
   await undo(); // 010
   await undo(); // 009

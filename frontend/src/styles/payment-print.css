@@ -70,6 +70,11 @@
   overflow-wrap: anywhere;
   vertical-align: middle;
 }
+.deposit-line-cancelled td {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.1em;
+  color: var(--muted);
+}
 .deposit-print-table th {
   color: var(--muted);
   font-size: 0.75rem;

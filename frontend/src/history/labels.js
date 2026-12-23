@@ -21,6 +21,7 @@ const actions = {
   'payments.bank-deposit.unmark': 'Annulation d’une remise en banque',
   'payments.deposit-slip.create': 'Archivage d’un bordereau de remise',
   'payments.deposit-slip.recover': 'Reconstitution automatique d’un ancien bordereau de remise',
+  'payments.deposit-slip.cancel': 'Annulation d’un bordereau de remise',
   'payments.deposit-slip.delete': 'Suppression d’un bordereau reconstitué',
   'settings.update': 'Modification des informations du cabinet',
   'settings.calendar.update': 'Modification du calendrier des paiements',
@@ -51,7 +52,13 @@ export function scopeLabel(row) {
     return `${row.count} patient${row.count > 1 ? 's' : ''} importé${row.count > 1 ? 's' : ''}`;
   if (row.action === 'patients.export')
     return `${row.count} patient${row.count > 1 ? 's' : ''} exporté${row.count > 1 ? 's' : ''}`;
-  if (['payments.deposit-slip.create', 'payments.deposit-slip.recover'].includes(row.action))
+  if (
+    [
+      'payments.deposit-slip.create',
+      'payments.deposit-slip.recover',
+      'payments.deposit-slip.cancel',
+    ].includes(row.action)
+  )
     return `${row.count} paiement${row.count > 1 ? 's' : ''} sur le bordereau`;
   const units = {
     patient: ['patient', 'patients'],

@@ -1,4 +1,4 @@
-import { slipItems, slipSummary, publicSlip } from './deposit-slip.js';
+import { cancelledLines, slipItems, slipSummary, publicSlip } from './deposit-slip.js';
 import { todayInParis } from '../../core/civil-date.js';
 import { Transaction } from 'sequelize';
 import { AppError, assert } from '../../core/errors.js';
@@ -13,6 +13,7 @@ import {
   paymentInput,
   depositHistoryQuery,
   depositSlipDeleteInput,
+  depositSlipCancelInput,
   paymentDepositCancelQuery,
   paymentDepositCancelInput,
   paymentDepositSelection,
@@ -35,13 +36,37 @@ export class PaymentService {
     this.settings = new SettingsRepository(db);
     this.idempotency = new IdempotencyRepository(db);
   }
+  async slipCancellations(ids, tx) {
+    const changes = await this.repository.slipChanges(ids, tx);
+    const auditIds = [
+      ...new Set(
+        changes
+          .filter((line) => line.reconstructed || line.currentVersion == null)
+          .map((line) => line.paymentId),
+      ),
+    ];
+    const history = new Map();
+    for (let i = 0; i < auditIds.length; i += depositBatchLimit) {
+      const audits = await this.repository.cancellationHistory(
+        auditIds.slice(i, i + depositBatchLimit),
+        tx,
+      );
+      for (const audit of audits) history.set(audit.entityId, audit);
+    }
+    return cancelledLines(changes, history);
+  }
   async depositHistory(token, query) {
     query = parse(depositHistoryQuery, query);
     return this.db.sequelize.transaction(async (tx) => {
       const context = await this.auth.authenticate(token, tx);
       this.auth.permit(context, 'payments.read');
       this.auth.permit(context, 'payments.deposits.read');
-      return pageResult(await this.repository.slips(query, tx), query, slipSummary);
+      const page = await this.repository.slips(query, tx);
+      const cancelled = await this.slipCancellations(
+        page.rows.map((row) => row.id),
+        tx,
+      );
+      return pageResult(page, query, (row) => slipSummary(row, cancelled.get(row.id)));
     });
   }
   async depositSlip(token, id) {
@@ -53,7 +78,8 @@ export class PaymentService {
       this.auth.permit(context, 'payments.deposits.reprint');
       const row = await this.repository.slip(id, tx);
       assert(row, 'Bordereau introuvable.', 404);
-      return publicSlip(row);
+      const cancelled = await this.slipCancellations([id], tx);
+      return publicSlip(row, cancelled.get(id));
     });
   }
   async deleteDepositSlip(token, csrf, id, values) {
@@ -84,7 +110,7 @@ export class PaymentService {
     return this.db.sequelize.transaction(async (tx) => {
       const context = await this.auth.authenticate(token, tx);
       this.auth.permit(context, 'payments.read');
-      this.auth.permit(context, 'payments.deposit.cancel');
+      this.auth.permit(context, 'payments.deposit.cancel.deposit');
       const rows = await this.repository.depositedByMethod(method, tx, depositBatchLimit + 1);
       assert(
         rows.length <= depositBatchLimit,
@@ -97,15 +123,70 @@ export class PaymentService {
   async cancelDeposits(token, csrf, values, key) {
     const input = parse(paymentDepositCancelInput, values);
     input.items.sort((a, b) => a.id.localeCompare(b.id));
+    return this.#cancelGroup(token, csrf, key, { operation: 'payments.cancel-deposits', input });
+  }
+  async cancelDepositSlip(token, csrf, id, values, key) {
+    const slipId = parse(uuid, id);
+    const input = parse(depositSlipCancelInput, values);
+    return this.#cancelGroup(token, csrf, key, {
+      operation: 'payments.cancel-slip',
+      slipId,
+      input,
+    });
+  }
+  async #methodRows(input, tx) {
+    const rows = await this.repository.depositedByMethod(
+      input.method,
+      tx,
+      depositBatchLimit + 1,
+      true,
+    );
+    assert(rows.length > 0, 'Aucun paiement déposé pour ce type de paiement.', 422);
+    const versions = new Map(input.items.map(({ id, version }) => [id, version]));
+    assert(
+      rows.length === input.items.length &&
+        rows.every((row) => row.version === versions.get(row.id)),
+      'Les dépôts ont changé. Actualisez la liste avant de confirmer leur annulation.',
+      409,
+    );
+    return rows;
+  }
+  async #slipRows(slipId, input, tx) {
+    const slip = await this.repository.slip(slipId, tx, true);
+    assert(slip, 'Bordereau introuvable.', 404);
+    const cancelled = (await this.slipCancellations([slipId], tx)).get(slipId);
+    const active = slip.items.filter((item) => !cancelled?.has(item.id));
+    const conflict = 'Ce dépôt a changé. Actualisez l’historique avant de confirmer l’annulation.';
+    assert(
+      active.length === input.count && slipSummary(slip, cancelled).netCents === input.netCents,
+      conflict,
+      409,
+    );
+    const versions = new Map(active.map((item) => [item.id, item.version]));
+    const rows = await this.repository.depositRows([...versions.keys()], tx);
+    assert(
+      rows.length === active.length &&
+        rows.every(
+          (row) =>
+            row.bankDeposited && row.method === slip.method && row.version === versions.get(row.id),
+        ),
+      conflict,
+      409,
+    );
+    return rows;
+  }
+  async #cancelGroup(token, csrf, key, request) {
+    const { slipId, input } = request;
     assert(
       typeof key === 'string' && /^[a-zA-Z0-9-]{16,100}$/.test(key),
       'Clé Idempotency-Key requise (16 à 100 caractères).',
       422,
     );
-    return this.auth.write(token, csrf, 'payments.deposit.cancel', async (ctx, tx) => {
+    return this.auth.write(token, csrf, 'payments.deposit.cancel.deposit', async (ctx, tx) => {
       this.auth.permit(ctx, 'payments.read');
+      if (slipId) this.auth.permit(ctx, 'payments.deposits.read');
       const keyHash = digest(key);
-      const requestHash = digest(JSON.stringify({ operation: 'payments.cancel-deposits', input }));
+      const requestHash = digest(JSON.stringify(request));
       const existing = await this.idempotency.find(ctx.user.id, keyHash, tx);
       if (existing) {
         assert(
@@ -115,20 +196,9 @@ export class PaymentService {
         );
         return existing.result;
       }
-      const rows = await this.repository.depositedByMethod(
-        input.method,
-        tx,
-        depositBatchLimit + 1,
-        true,
-      );
-      assert(rows.length > 0, 'Aucun paiement déposé pour ce type de paiement.', 422);
-      const versions = new Map(input.items.map(({ id, version }) => [id, version]));
-      assert(
-        rows.length === input.items.length &&
-          rows.every((row) => row.version === versions.get(row.id)),
-        'Les dépôts ont changé. Actualisez la liste avant de confirmer leur annulation.',
-        409,
-      );
+      const rows = slipId
+        ? await this.#slipRows(slipId, input, tx)
+        : await this.#methodRows(input, tx);
       const memo = await this.idempotency.create({ userId: ctx.user.id, keyHash, requestHash }, tx);
       for (const row of rows) {
         await this.repository.updateDeposit(
@@ -147,6 +217,18 @@ export class PaymentService {
           tx,
         );
       }
+      if (slipId)
+        await recordAudit(
+          this.db,
+          {
+            actorId: ctx.user.id,
+            action: 'payments.deposit-slip.cancel',
+            entity: 'deposit-slip',
+            entityId: slipId,
+            count: rows.length,
+          },
+          tx,
+        );
       const result = { count: rows.length };
       await this.idempotency.complete(memo, result, tx);
       return result;
@@ -209,7 +291,11 @@ export class PaymentService {
           'Clé déjà utilisée pour une autre requête.',
           409,
         );
-        return existing.result;
+        // Les réponses mémorisées avant le suivi des annulations décrivent le dépôt initial.
+        const { result } = existing;
+        if (result.slip && result.slip.netCents === undefined)
+          return { ...result, slip: publicSlip(result.slip) };
+        return result;
       }
       const rows = await this.repository.depositRows(
         input.items.map((item) => item.id),
@@ -393,7 +479,7 @@ export class PaymentService {
   async setBankDeposit(token, csrf, id, values) {
     id = parse(uuid, id);
     const input = parse(paymentDepositInput, values);
-    return this.auth.write(token, csrf, 'payments.deposit.cancel', async (ctx, tx) => {
+    return this.auth.write(token, csrf, 'payments.deposit.cancel.paiement', async (ctx, tx) => {
       this.auth.permit(ctx, 'payments.read');
       const row = await this.repository.findForUpdate(id, tx);
       assert(row, 'Paiement introuvable.', 404);

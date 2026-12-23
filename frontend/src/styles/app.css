@@ -1943,6 +1943,7 @@ dialog::backdrop {
   min-height: 44px;
 }
 
+.deposit-slip-cancel-button,
 .deposit-slip-print-button,
 .deposit-slip-delete-button {
   display: inline-flex;
@@ -1954,7 +1955,7 @@ dialog::backdrop {
 }
 @media (min-width: 992px) {
   .deposit-history-table .deposit-history-actions-column {
-    width: 7rem;
+    width: 10rem;
   }
 }
 

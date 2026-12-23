@@ -2,6 +2,18 @@
 
 ## Non publié
 
+## 0.14.0 - 2026-12-23
+
+- [MINOR] Un bouton dans l’historique permet d’annuler en une fois le solde
+  d’un bordereau après confirmation, sans toucher aux autres dépôts.
+
+- [MINOR] Deux permissions distinctes contrôlent l’annulation du dépôt d’un
+  paiement et les annulations groupées. Les rôles déjà habilités conservent les deux droits.
+
+- [MINOR] L’historique signale les dépôts partiellement ou totalement annulés.
+  La réimpression barre les lignes annulées et détaille le montant initial,
+  le montant annulé et le total restant, y compris pour les dépôts antérieurs.
+
 ## 0.13.2 - 2026-12-22
 
 - [PATCH] Le sélecteur de date reste ouvert lorsque la navigation atteint le premier

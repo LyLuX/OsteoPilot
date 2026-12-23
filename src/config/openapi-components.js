@@ -61,7 +61,7 @@ export const components = {
       additionalProperties: false,
       required: ['method', 'items'],
       description:
-        'Tous les dépôts espèces ou chèques, toutes pages, sans données personnelles. 5 000 maximum, erreur 422 au-delà sans tronquage. Tableau vide si aucun dépôt. Droits payments.read et payments.deposit.cancel.',
+        'Tous les dépôts espèces ou chèques, toutes pages, sans données personnelles. 5 000 maximum, erreur 422 au-delà sans tronquage. Tableau vide si aucun dépôt. Droits payments.read et payments.deposit.cancel.deposit.',
       properties: {
         method: { type: 'string', enum: ['cash', 'cheque'] },
         items: {
@@ -79,12 +79,19 @@ export const components = {
         },
       },
     },
+    CancelledSlip: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['count'],
+      description: 'Nombre de paiements remis à disposition par cette annulation de bordereau.',
+      properties: { count: { type: 'integer', minimum: 1, maximum: 5000 } },
+    },
     CancelledDeposits: {
       type: 'object',
       additionalProperties: false,
       required: ['count'],
       description:
-        'Annulation atomique de tous les dépôts du type confirmé, sous payments.read et payments.deposit.cancel. confirmed=true et Idempotency-Key requis. Versions et ensemble exact revérifiés sous verrou ; ajout, retrait ou modification d’un dépôt entraîne 409. Aucun dépôt entraîne 422. Montants et dates préservés, audit minimal par paiement et reprise idempotente.',
+        'Annulation atomique de tous les dépôts du type confirmé, sous payments.read et payments.deposit.cancel.deposit. confirmed=true et Idempotency-Key requis. Versions et ensemble exact revérifiés sous verrou ; ajout, retrait ou modification d’un dépôt entraîne 409. Aucun dépôt entraîne 422. Montants et dates préservés, audit minimal par paiement et reprise idempotente.',
       properties: { count: { type: 'integer', minimum: 1, maximum: 5000 } },
     },
     PaymentDepositPreview: {
@@ -170,6 +177,9 @@ export const components = {
         'paymentCount',
         'totalCents',
         'reconstructed',
+        'cancelledCount',
+        'cancelledCents',
+        'netCents',
       ],
       properties: {
         id: { type: 'string', format: 'uuid' },
@@ -177,7 +187,31 @@ export const components = {
         method: { type: 'string', enum: ['cash', 'cheque'] },
         cabinetName: { type: 'string', minLength: 1, maxLength: 100 },
         paymentCount: { type: 'integer', minimum: 1, maximum: 5000 },
-        totalCents: { type: 'integer', minimum: 1, maximum: 499999995000 },
+        totalCents: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 499999995000,
+          description: 'Montant initial du dépôt en centimes.',
+        },
+        cancelledCount: {
+          type: 'integer',
+          minimum: 0,
+          maximum: 5000,
+          description:
+            'Nombre de lignes annulées. Le dépôt est annulé lorsque ce nombre atteint paymentCount.',
+        },
+        cancelledCents: {
+          type: 'integer',
+          minimum: 0,
+          maximum: 499999995000,
+          description: 'Montant annulé en centimes.',
+        },
+        netCents: {
+          type: 'integer',
+          minimum: 0,
+          maximum: 499999995000,
+          description: 'Montant restant après déduction des annulations.',
+        },
         reconstructed: {
           type: 'boolean',
           description:
@@ -199,8 +233,21 @@ export const components = {
               items: {
                 type: 'object',
                 additionalProperties: false,
-                required: ['id', 'version', 'date', 'amountCents', 'chequeNumber', 'patient'],
+                required: [
+                  'id',
+                  'version',
+                  'date',
+                  'amountCents',
+                  'chequeNumber',
+                  'patient',
+                  'cancelled',
+                ],
                 properties: {
+                  cancelled: {
+                    type: 'boolean',
+                    description:
+                      'Dépôt annulé sur ce bordereau, même après un nouveau dépôt du paiement.',
+                  },
                   id: { type: 'string', format: 'uuid' },
                   version: { type: 'integer', minimum: 1 },
                   date: { type: 'string', format: 'date' },

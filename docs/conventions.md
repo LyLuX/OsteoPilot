@@ -197,7 +197,7 @@ pour les virements et Sans objet pour la carte. Dans la colonne Déposer, les
 virements affichent une coche verte avec le libellé Virement sur le compte.
 Tout nouveau dépôt passe exclusivement par Gestion paiements et le bordereau ;
 les autres écrans affichent les statuts et proposent seulement l’annulation
-sous payments.deposit.cancel. Le panneau du calendrier
+sous payments.deposit.cancel.paiement. Le panneau du calendrier
 présente le moyen et le badge de statut dans deux spans enfants d’une même div,
 avec le badge aligné à droite.
 La suppression avec confirmation reste disponible dans la fiche patient et dans
@@ -225,7 +225,7 @@ navigateur. L’impression native avant validation affiche uniquement une consig
 Le navigateur ne confirme pas la sortie papier : annuler sa boîte d’impression
 ne revient pas sur le dépôt ; l’utilisateur peut annuler ce dernier dans la liste.
 Les paiements déposés affichent une coche dans le vert du thème et une flèche
-d’annulation (payments.deposit.cancel), en remplacement de la case et de la corbeille.
+d’annulation (payments.deposit.cancel.paiement), en remplacement de la case et de la corbeille.
 La réimpression du même aperçu validé ne réécrit pas les dépôts.
 À l’impression, masquer tous les enfants de body sauf le portail du bordereau,
 y compris les notifications rendues hors de root. Regrouper en bas le nombre
@@ -250,7 +250,7 @@ Les nouveaux paiements et l’historique démarrent « À déposer » ; ce statu
 à vérifier pour les dépôts réalisés avant l’ajout du suivi. Carte et virement
 renvoient bankDeposited: null. Le statut ne change jamais le montant encaissé,
 la date du paiement ni les totaux du calendrier.
-La permission payments.deposit autorise le dépôt ; payments.deposit.cancel autorise son annulation,
+La permission payments.deposit autorise le dépôt ; payments.deposit.cancel.paiement autorise son annulation,
 avec contrôle de version, verrou transactionnel et audit atomique minimal.
 Un état inchangé ne crée pas d’audit. En conflit (409), recharger la liste.
 Les rôles personnalisés nécessitent une attribution explicite de ce nouveau droit.
@@ -352,7 +352,7 @@ du formulaire ; la liste visible expose les rôles combobox, listbox et option.
 
 ## Annulation groupée des dépôts
 
-La page Déposer propose Annuler les dépôts à côté de Déposer, selon payments.deposit.cancel.
+La page Déposer propose Annuler les dépôts à côté de Déposer, selon payments.deposit.cancel.deposit.
 Le type sélectionné définit la portée : tous les dépôts de ce type, toutes pages,
 indépendamment des cases individuelles de paiements à déposer. GET
 /payments/deposits/cancellable?method=cash|cheque expose uniquement les UUID et
@@ -361,7 +361,7 @@ Un tableau vide désactive le bouton. Le chargement, une erreur ou l’absence d
 type le désactivent également. La confirmation précise type, nombre et portée.
 POST /payments/deposits/cancel exige confirmed=true, method, les UUID et versions
 exactes et Idempotency-Key. Les deux services exigent payments.read et
-payments.deposit.cancel ; la mutation exige aussi origine et CSRF. Le verrou commun
+payments.deposit.cancel.deposit ; la mutation exige aussi origine et CSRF. Le verrou commun
 sérialise les écritures, le service relit tous les dépôts du type et refuse 409
 si l’ensemble ou les versions ont changé ; aucun dépôt entraîne 422. Chaque
 dépôt annulé incrémente sa version et reçoit un audit minimal unmark dans le même
@@ -380,7 +380,16 @@ GET /payments/deposits/history est paginé (5 éléments côté interface, 100 m
 côté serveur), tri createdAt puis UUID décroissants ; le détail /:id est protégé
 par payments.read, payments.deposits.read et payments.deposits.reprint. La liste
 exige payments.read et payments.deposits.read et ne projette pas les lignes nominatives du document.
-La réimpression lit le document archivé et ne poste aucun dépôt.
+La réimpression relit le document archivé et ne poste aucun dépôt.
+Les lectures calculent cancelledCount, cancelledCents et netCents sans modifier
+paymentCount ni totalCents. Le détail expose cancelled par ligne. Le montant
+annulé est déduit une seule fois du total initial. Une annulation totale laisse
+le bordereau consultable avec un total nul. Le marquage augmente la version
+du paiement de 1 et son annulation aussi. Un redépôt laisse donc la ligne
+précédente annulée. Pour un paiement supprimé, le nombre d’annulations auditées
+est comparé au rang du dépôt. Pour un bordereau reconstitué, la version
+initiale est inconnue et la dernière annulation auditée est comparée à la
+date du lot, avec la précision des horodatages disponibles.
 La première impression utilise le document retourné par le commit serveur.
 La migration 009 reprend les anciennes réponses idempotentes ids/totalCents si
 tous les paiements existent, sont du même type éligible et concordent avec le total.
@@ -396,22 +405,36 @@ appliquent le droit principal ; les prérequis cumulés sont contrôlés par le 
 La migration 010 ajoute les nouveaux droits au seul rôle système ADMIN. Les rôles
 personnalisés doivent recevoir explicitement les actions voulues via Permissions.
 
-| Action                                             | Permission propre         | Prérequis                             |
-| -------------------------------------------------- | ------------------------- | ------------------------------------- |
-| Lire les paiements et totaux                       | payments.read             | —                                     |
-| Créer un paiement, dont numéro de chèque           | payments.create           | —                                     |
-| Supprimer un paiement                              | payments.delete           | —                                     |
-| Déposer, préparer et imprimer le premier bordereau | payments.deposit          | payments.read                         |
-| Annuler un dépôt individuel ou tous ceux d’un type | payments.deposit.cancel   | payments.read                         |
-| Consulter l’historique des bordereaux              | payments.deposits.read    | payments.read                         |
-| Lire le détail et réimprimer un bordereau          | payments.deposits.reprint | payments.read, payments.deposits.read |
-| Supprimer un bordereau reconstitué                 | payments.deposits.delete  | payments.read, payments.deposits.read |
+| Action                                             | Permission propre                | Prérequis                             |
+| -------------------------------------------------- | -------------------------------- | ------------------------------------- |
+| Lire les paiements et totaux                       | payments.read                    | —                                     |
+| Créer un paiement, dont numéro de chèque           | payments.create                  | —                                     |
+| Supprimer un paiement                              | payments.delete                  | —                                     |
+| Déposer, préparer et imprimer le premier bordereau | payments.deposit                 | payments.read                         |
+| Annuler le dépôt d’un paiement                     | payments.deposit.cancel.paiement | payments.read                         |
+| Annuler les dépôts d’un moyen de paiement          | payments.deposit.cancel.deposit  | payments.read                         |
+| Annuler un bordereau entier                        | payments.deposit.cancel.deposit  | payments.read, payments.deposits.read |
+| Consulter l’historique des bordereaux              | payments.deposits.read           | payments.read                         |
+| Lire le détail et réimprimer un bordereau          | payments.deposits.reprint        | payments.read, payments.deposits.read |
+| Supprimer un bordereau reconstitué                 | payments.deposits.delete         | payments.read, payments.deposits.read |
+
+La migration 012 remplace payments.deposit.cancel par ces deux droits pour ses
+titulaires. Un retour à la permission commune la réserve aux rôles cumulant
+les deux droits afin d’éviter toute extension de privilèges.
+
+POST /payments/deposits/history/:id/cancel requiert confirmed=true, count et
+netCents issus des lignes restantes, l’origine, le jeton CSRF et Idempotency-Key.
+Le serveur verrouille le bordereau et contrôle les versions des paiements.
+Un changement de solde, de nombre ou de version entraîne un conflit 409.
+Une ligne redéposée ailleurs reste annulée sur le bordereau d’origine.
+Les annulations, les audits individuels et l’audit payments.deposit-slip.cancel
+du bordereau sont validés dans la même transaction.
 
 Le PATCH bank-deposit accepte uniquement bankDeposited=false et exige
-payments.read et payments.deposit.cancel, même pour une annulation sans effet.
+payments.read et payments.deposit.cancel.paiement, même pour une annulation sans effet.
 Le marquage individuel true est refusé avec 422 ; seul POST /payments/deposits
 valide un nouveau dépôt et archive son bordereau. Les boutons Déposer et Annuler sont
-indépendants ; un utilisateur limité à l’annulation peut choisir le type mais
+indépendants ; un utilisateur limité à l’annulation groupée peut choisir le type mais
 ne peut pas cocher les paiements à déposer. Consulter l’historique n’accorde ni
 réimpression ni suppression. Le bouton de première impression effectue le dépôt ;
 sa réimpression ultérieure exige le droit spécifique. Le navigateur peut naturellement

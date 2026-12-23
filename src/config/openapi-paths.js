@@ -59,6 +59,7 @@ export function responseSchema(action) {
   if (action === 'paymentDelete') return ref('PaymentDeleted');
   if (action === 'patientPayments') return ref('PatientPayments');
   if (action === 'paymentDepositsCancellable') return ref('CancellableDeposits');
+  if (action === 'paymentDepositSlipCancel') return ref('CancelledSlip');
   if (action === 'paymentDepositsCancel') return ref('CancelledDeposits');
   if (action === 'paymentDepositSlipDelete') return ref('DepositSlipDeleted');
   if (action === 'paymentDepositHistory') return paginated('DepositSlipSummary');
@@ -214,13 +215,19 @@ for (const route of routes) {
     )
       ? {
           description:
-            'Droit payments.read requis. Historique : payments.deposits.read ; détail pour réimpression : payments.deposits.read et payments.deposits.reprint ; suppression : payments.deposits.read et payments.deposits.delete. Seuls les documents reconstructed=true peuvent être supprimés, avec confirmed=true, origine et CSRF. Les documents originaux sont refusés avec 409 ; les paiements restent inchangés.',
+            'Droit payments.read requis. Historique : payments.deposits.read ; détail pour réimpression : payments.deposits.read et payments.deposits.reprint ; suppression : payments.deposits.read et payments.deposits.delete. La liste et le détail conservent les montants initiaux et indiquent les annulations et le montant net à la lecture. Seuls les documents reconstructed=true peuvent être supprimés, avec confirmed=true, origine et CSRF. Les documents originaux sont refusés avec 409 ; les paiements restent inchangés.',
+        }
+      : {}),
+    ...(route.action === 'paymentDepositSlipCancel'
+      ? {
+          description:
+            'Exige payments.read, payments.deposits.read et payments.deposit.cancel.deposit. Confirmer le nombre de paiements actifs et leur montant net en centimes. Le serveur vérifie les versions et ignore les lignes déjà annulées. Une sélection périmée ou une remise déjà annulée entraîne une réponse 409. Un paiement redéposé ailleurs reste intact.',
         }
       : {}),
     ...(route.action === 'paymentBankDeposit'
       ? {
           description:
-            'Annulation uniquement : bankDeposited doit valoir false (true est refusé avec 422). payments.read et payments.deposit.cancel sont requis, même pour une annulation sans effet. Tout nouveau dépôt passe par POST /payments/deposits, avec bordereau et archivage atomique.',
+            'Annulation uniquement : bankDeposited doit valoir false (true est refusé avec 422). payments.read et payments.deposit.cancel.paiement sont requis, même pour une annulation sans effet. Tout nouveau dépôt passe par POST /payments/deposits, avec bordereau et archivage atomique.',
         }
       : {}),
     ...(route.action === 'paymentsList'

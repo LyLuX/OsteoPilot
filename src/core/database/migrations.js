@@ -55,6 +55,11 @@ import {
   up as themeUp,
   down as themeDown,
 } from '../../../migrations/202612220011-theme-permission.js';
+import {
+  migrationName as cancellationName,
+  up as cancellationUp,
+  down as cancellationDown,
+} from '../../../migrations/202612230012-split-deposit-cancellation.js';
 const migrations = [
   { name: initialName, up: initialUp, down: initialDown },
   { name: paymentsName, up: paymentsUp, down: paymentsDown },
@@ -67,6 +72,7 @@ const migrations = [
   { name: slipsName, up: slipsUp, down: slipsDown },
   { name: depositPermissionsName, up: depositPermissionsUp, down: depositPermissionsDown },
   { name: themeName, up: themeUp, down: themeDown },
+  { name: cancellationName, up: cancellationUp, down: cancellationDown },
 ];
 const knownHistory = (history) =>
   history.length <= migrations.length &&

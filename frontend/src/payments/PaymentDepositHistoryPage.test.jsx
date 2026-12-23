@@ -1,11 +1,11 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import PaymentDepositHistoryPage from './PaymentDepositHistoryPage.jsx';
-const mocks = vi.hoisted(() => ({ get: vi.fn(), remove: vi.fn(), can: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), remove: vi.fn(), can: vi.fn() }));
 vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: () => ({ can: mocks.can }) }));
 vi.mock('../api/client.js', async (original) => ({
   ...(await original()),
-  api: { get: mocks.get, delete: mocks.remove },
+  api: { get: mocks.get, post: mocks.post, delete: mocks.remove },
 }));
 const slip = {
   id: 'slip-a',
@@ -13,6 +13,9 @@ const slip = {
   createdAt: '2026-11-07T12:00:00.000Z',
   paymentCount: 2,
   totalCents: 11000,
+  cancelledCount: 0,
+  cancelledCents: 0,
+  netCents: 11000,
   reconstructed: true,
 };
 beforeEach(() => {
@@ -132,4 +135,67 @@ test('sans droit historique, aucun appel ni tableau', async () => {
   render(<PaymentDepositHistoryPage onPrint={vi.fn()} onBack={vi.fn()} />);
   await waitFor(() => expect(mocks.get).not.toHaveBeenCalled());
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});
+
+test.each([
+  [1, 5500, 'Partiellement annulé', '1 sur 2', '55 €'],
+  [2, 11000, 'Annulé', '0 sur 2', '0 €'],
+])(
+  'historique avec %i annulation(s) : statut et solde net',
+  async (cancelledCount, cancelledCents, status, count, total) => {
+    mocks.get.mockResolvedValue({
+      items: [
+        {
+          ...slip,
+          reconstructed: false,
+          cancelledCount,
+          cancelledCents,
+          netCents: slip.totalCents - cancelledCents,
+        },
+      ],
+      pagination: { page: 1, limit: 5, total: 1, totalPages: 1 },
+    });
+    render(<PaymentDepositHistoryPage onPrint={vi.fn()} onBack={vi.fn()} />);
+    const row = within((await screen.findByText(status)).closest('tr'));
+    expect(row.getByText(count)).toBeInTheDocument();
+    expect(row.getByText(total)).toBeInTheDocument();
+    expect(row.queryByText('Original')).not.toBeInTheDocument();
+    expect(row.getByRole('button', { name: /Réimprimer/ })).toBeEnabled();
+    expect(row.queryByRole('button', { name: /Supprimer/ })).not.toBeInTheDocument();
+  },
+);
+
+test('annulation du solde après confirmation et actualisation sans réimpression', async () => {
+  mocks.can.mockImplementation((p) =>
+    ['payments.read', 'payments.deposits.read', 'payments.deposit.cancel.deposit'].includes(p),
+  );
+  const onCancelled = vi.fn();
+  const result = {
+    items: [{ ...slip, cancelledCount: 1, cancelledCents: 5500, netCents: 5500 }],
+    pagination: { page: 1, limit: 5, total: 1, totalPages: 1 },
+  };
+  mocks.get.mockResolvedValueOnce(result).mockResolvedValueOnce({
+    ...result,
+    items: [{ ...slip, cancelledCount: 2, cancelledCents: 11000, netCents: 0 }],
+  });
+  mocks.post.mockResolvedValueOnce({ count: 1 });
+  render(<PaymentDepositHistoryPage onCancelled={onCancelled} />);
+  fireEvent.click(await screen.findByRole('button', { name: /Annuler le dépôt du/ }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('55 € (1 paiement)');
+  expect(mocks.post).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }));
+  await screen.findByText('Annulé');
+  expect(mocks.post).toHaveBeenCalledWith(
+    '/payments/deposits/history/slip-a/cancel',
+    { confirmed: true, count: 1, netCents: 5500 },
+    { headers: { 'Idempotency-Key': expect.any(String) } },
+  );
+  expect(onCancelled).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button', { name: /Annuler le dépôt du/ })).not.toBeInTheDocument();
+});
+test('le droit individuel ne donne pas accès à l’annulation du bordereau', async () => {
+  mocks.can.mockImplementation((p) => p !== 'payments.deposit.cancel.deposit');
+  render(<PaymentDepositHistoryPage />);
+  await screen.findByRole('table');
+  expect(screen.queryByRole('button', { name: /Annuler le dépôt du/ })).not.toBeInTheDocument();
 });
