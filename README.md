@@ -1,6 +1,6 @@
 # OsteoPilot
 
-OsteoPilot **0.14.0** gère la patientèle d’un cabinet unique : connexion,
+OsteoPilot **0.14.1** gère la patientèle d’un cabinet unique : connexion,
 calendrier mensuel des paiements, coordonnées administratives des patients,
 import/export CSV, utilisateurs, rôles, permissions, paramètres et historique.
 
@@ -209,6 +209,13 @@ email, paramètre de recherche ou UUID patient n’est journalisé par les trace
 Ces traces HTTP et SQL sont désactivées en test et en production.
 
 ## Contrôles
+
+Avant publication, lancer `npm run ci:check` à la racine du projet. Cette commande
+exécute les deux audits npm communs avec GitHub Actions, le lint, le formatage
+en lecture seule, les tests backend et frontend, la vérification de la documentation,
+le build et les tests MySQL sur une base éphémère.
+
+Les commandes individuelles et les diagnostics de la base sont disponibles ci-dessous.
 
 ```powershell
 npm audit --omit=dev --audit-level=moderate

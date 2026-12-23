@@ -1,12 +1,14 @@
 {
   "name": "osteopilot-backend",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "ci:audit": "npm audit --omit=dev --audit-level=moderate && npm audit --prefix frontend --omit=dev --audit-level=moderate",
+    "ci:check": "npm run ci:audit && npm run lint && npm run format:check && npm test && npm run docs:check && npm test --prefix frontend && npm run build --prefix frontend && npm run test:integration",
     "git:update": "git pull --ff-only",
     "dev": "node --watch src/server.js",
     "dev:lan": "npm run dev:lan --prefix frontend",

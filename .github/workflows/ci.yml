@@ -34,8 +34,7 @@ jobs:
       - run: npm test -- --json --outputFile=coverage/security/backend.json
         env:
           NODE_ENV: test
-      - run: npm audit --omit=dev --audit-level=moderate
-      - run: npm audit --prefix frontend --omit=dev --audit-level=moderate
+      - run: npm run ci:audit
       - run: npm run docs:check
       - run: npm test --prefix frontend -- --reporter=default --reporter=json --outputFile=coverage/security/frontend.json
       - run: npm run build --prefix frontend

@@ -2,6 +2,15 @@
 
 ## Non publié
 
+## 0.14.1 - 2026-12-23
+
+- [PATCH] Axios passe à la version 1.23.0 pour corriger l’échec de l’audit
+  frontend. La vérification locale avant publication inclut désormais les deux
+  audits npm de GitHub Actions.
+
+- [PATCH] La page Permissions décrit en français les actions autorisées dans la liste
+  et les cases à cocher de chaque rôle.
+
 ## 0.14.0 - 2026-12-23
 
 - [MINOR] Un bouton dans l’historique permet d’annuler en une fois le solde

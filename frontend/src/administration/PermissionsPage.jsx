@@ -1,4 +1,5 @@
 import BootstrapForm, { FormControl, FormFeedback } from '../components/BootstrapForm.jsx';
+import { permissionLabel } from './permission-labels.js';
 import { useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -42,7 +43,7 @@ function PermissionEditor({ role, permissions, reload }) {
                   setIds(e.target.checked ? [...ids, p.id] : ids.filter((id) => id !== p.id))
                 }
               />
-              {p.name}
+              {permissionLabel(p.name)}
             </label>
           ))}
         </div>
@@ -59,7 +60,7 @@ function PermissionEditor({ role, permissions, reload }) {
 export default function PermissionsPage() {
   const { can } = useAuth();
   const permissions = useResource('/permissions', { limit: 100 });
-  const roles = useResource('/roles', { limit: 100 });
+  const roles = useResource('/roles', { limit: 100 }, can('roles.read'));
   const [roleId, setRoleId] = useState('');
   const role = roles.data?.items.find((r) => r.id === roleId);
   return (
@@ -69,10 +70,10 @@ export default function PermissionsPage() {
         <ResourceState resource={permissions} />
         {!can('roles.read') ? (
           <>
-            <p>La permission roles.read est nécessaire pour affecter les droits à un rôle.</p>
+            <p>Pour attribuer des permissions à un rôle, vous devez pouvoir consulter les rôles.</p>
             <ul>
               {permissions.data?.items.map((p) => (
-                <li key={p.id}>{p.name}</li>
+                <li key={p.id}>{permissionLabel(p.name)}</li>
               ))}
             </ul>
           </>
