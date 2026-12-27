@@ -302,6 +302,8 @@ a {
   position: absolute;
   right: 0;
   top: 100%;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
   background-color: var(--surface);
   z-index: 10;
 }
@@ -570,6 +572,9 @@ dialog {
 }
 dialog::backdrop {
   background: color-mix(in srgb, var(--shadow-color) 55%, transparent);
+}
+dialog .actions {
+  justify-content: flex-end;
 }
 .import-preview-dialog {
   width: 500px;
@@ -1697,22 +1702,6 @@ dialog::backdrop {
   align-items: center;
   flex: 0 0 auto;
 }
-.payment-delete-control .payment-delete-button {
-  --bs-btn-border-color: transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--payment-action-size);
-  height: var(--payment-action-size);
-  min-height: var(--payment-action-size);
-  margin: 0;
-  padding: 0;
-  line-height: 1;
-}
-.payment-delete-button svg {
-  display: block;
-  flex: 0 0 auto;
-}
 .payment-method-totals {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
@@ -1864,6 +1853,7 @@ dialog::backdrop {
 }
 
 .payment-selection-row {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1875,10 +1865,17 @@ dialog::backdrop {
 }
 .payment-selection-actions {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 0.5rem;
   margin-inline-start: auto;
+}
+.payment-selection-actions:empty {
+  display: none;
+}
+@container (width < 33rem) {
+  .payment-selection-actions {
+    flex-direction: column;
+    width: 100%;
+  }
 }
 .payment-selection-options {
   display: flex;
@@ -1894,9 +1891,9 @@ dialog::backdrop {
   cursor: pointer;
 }
 .payment-selection-option .form-check-input {
-  width: 1rem;
-  height: 1rem;
-  min-height: 1rem;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
   margin: 0;
   padding: 0;
   border-radius: 0;
@@ -1910,20 +1907,44 @@ dialog::backdrop {
 }
 .payment-selection-panel fieldset {
   min-width: 0;
-}
-.payment-deposits-table {
-  --payment-action-size: 44px;
+  margin-bottom: 0;
 }
 .payment-deposits-table .payment-selection-option {
   justify-content: center;
 }
-@media (min-width: 768px) {
-  .payment-deposits-table .payment-selection-column {
+@media (max-width: 991.98px) {
+  .payment-selection-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .payment-selection-table td {
+    grid-column: 1 / -1;
+  }
+  .payment-selection-table .payment-selection-column,
+  .payment-selection-table .payment-actions-column {
+    display: flex;
+    align-items: center;
+    grid-row: 1;
+    grid-column: 1;
+    gap: 0.5rem;
+    padding-block: 0;
+  }
+  .payment-selection-table .payment-actions-column {
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+  .payment-selection-table .payment-actions-column:not(:has(button)) {
+    display: none;
+  }
+}
+@media (min-width: 992px) {
+  .payment-selection-table .payment-selection-column,
+  .payment-selection-table .payment-actions-column {
+    width: 6rem;
     text-align: center;
   }
-  .payment-deposits-table .payment-selection-column,
-  .payment-deposits-table .payment-actions-column {
-    width: 6rem;
+  .payment-selection-table .payment-delete-control {
+    justify-content: center;
   }
 }
 
@@ -1935,22 +1956,21 @@ dialog::backdrop {
   min-height: 44px;
   color: var(--brand-forest);
 }
-.payment-deposit-control .payment-deposit-cancel-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  min-height: 44px;
-}
 
+.payment-selection-table {
+  --payment-action-size: 35px;
+}
+.payment-delete-control .payment-delete-button,
+.payment-deposit-control .payment-deposit-cancel-button,
 .deposit-slip-cancel-button,
 .deposit-slip-print-button,
 .deposit-slip-delete-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--payment-action-size, 44px);
+  height: var(--payment-action-size, 44px);
+  min-height: 0;
   padding: 0;
 }
 @media (min-width: 992px) {

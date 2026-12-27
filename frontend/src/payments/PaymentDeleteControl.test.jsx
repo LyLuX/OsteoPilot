@@ -34,12 +34,18 @@ test('suppression : confirmation détaillée, annulation, version et notificatio
   expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   fireEvent.click(button);
   let dialog = screen.getByRole('dialog');
+  const cancel = within(dialog).getByRole('button', { name: 'Annuler' });
+  expect(within(dialog).getAllByRole('button')).toEqual([
+    within(dialog).getByRole('button', { name: 'Confirmer' }),
+    cancel,
+  ]);
+  expect(cancel).toHaveFocus();
   expect(dialog).toHaveTextContent('50');
   expect(dialog).toHaveTextContent('03/11/2026');
   expect(dialog).toHaveTextContent('définitive');
   expect(dialog).toHaveTextContent('déposé en banque');
   expect(mocks.remove).not.toHaveBeenCalled();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+  fireEvent.click(cancel);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Supprimer le paiement/ }));
   dialog = screen.getByRole('dialog');

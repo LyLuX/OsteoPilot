@@ -62,6 +62,7 @@ test('doublons non bloquants et notification fondée sur le résultat confirmé'
   await userEvent.click(imports);
   expect(within(dialog).getByText('Ligne 3 : TEST Fictif')).toBeVisible();
   const button = screen.getByRole('button', { name: 'Confirmer l’import' });
+  expect(button.nextElementSibling).toBe(within(dialog).getByRole('button', { name: 'Annuler' }));
   expect(button).toBeEnabled();
   mocks.post.mockResolvedValueOnce({ imported: 1, skipped: 2 });
   await userEvent.click(button);

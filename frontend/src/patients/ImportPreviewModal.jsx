@@ -107,19 +107,19 @@ export default function ImportPreviewModal({
       <div className="actions">
         <button
           type="button"
-          className="btn btn-outline-secondary"
-          disabled={busy}
-          onClick={onCancel}
-        >
-          Annuler
-        </button>
-        <button
-          type="button"
           className="btn btn-outline-success"
           disabled={loading || busy || !preview?.valid}
           onClick={onConfirm}
         >
           Confirmer l’import
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline-secondary"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Annuler
         </button>
       </div>
     </dialog>

@@ -101,6 +101,9 @@ de pagination, de navigation et les icônes de fermeture dans leurs composants.
 Un enregistrement après modification reste vert. Une erreur prend toujours la
 priorité en rouge. Les confirmations reprennent la tonalité de leur action via
 ConfirmDialog tone. useTask.run(work, message, tone) utilise success par défaut.
+Dans les modales, aligner les actions à droite et placer Annuler en dernier,
+à droite de l’action principale ou en dessous sur petit écran. À l’ouverture
+de ConfirmDialog, donner le focus à Annuler.
 Les notifications affichent uniquement leur message et la croix, sans titre
 « Succès », « Erreur », « Attention » ou « Information ». Garder des messages
 explicites et les rôles accessibles pour comprendre le résultat sans perception
@@ -212,7 +215,10 @@ référence), avec noms, dates, numéros de chèques, montants, total et nom du 
 société. Le nom du cabinet est projeté seul depuis Settings, sans exiger
 settings.read ; un nom absent bloque la préparation (422). Le numéro est affiché
 uniquement sur les bordereaux de chèques, avec un tiret s’il est absent.
-Le bouton Déposer est sur la ligne des cases de sélection, aligné à droite.
+Déposer, Annuler les dépôts et Historique des dépôts restent groupés à droite
+des cases de sélection quand la place le permet. En espace réduit, les boutons
+occupent chacun toute la largeur sous les cases. En vue mobile, chaque paiement
+réunit la sélection et son action individuelle sur la première ligne.
 POST /payments/deposits/preview résout toute la sélection, toutes pages,
 par type et exclusions ou UUID explicites (5 000 maximum, aucun tronquage).
 POST /payments/deposits valide les UUID et versions exacts du bordereau, avec
@@ -226,6 +232,9 @@ Le navigateur ne confirme pas la sortie papier : annuler sa boîte d’impressio
 ne revient pas sur le dépôt ; l’utilisateur peut annuler ce dernier dans la liste.
 Les paiements déposés affichent une coche dans le vert du thème et une flèche
 d’annulation (payments.deposit.cancel.paiement), en remplacement de la case et de la corbeille.
+La flèche ouvre une confirmation jaune avec le même récapitulatif que la suppression.
+Seul le clic sur Confirmer envoie la demande d’annulation individuelle. Le paiement
+reste enregistré et retrouve le statut « À déposer ».
 La réimpression du même aperçu validé ne réécrit pas les dépôts.
 À l’impression, masquer tous les enfants de body sauf le portail du bordereau,
 y compris les notifications rendues hors de root. Regrouper en bas le nombre

@@ -92,6 +92,41 @@ test('tous les paiements sans dates imposées, pagination serveur et changement 
   );
 });
 
+test('les cases de dépôt et la pagination ont chacune un identifiant unique', async () => {
+  show();
+  await screen.findByRole('table');
+  const fields = [...screen.getAllByRole('checkbox'), screen.getByRole('combobox')];
+  const ids = fields.map((field) => field.id);
+  expect(ids).not.toContain('');
+  expect(new Set(ids).size).toBe(fields.length);
+});
+
+test('les commandes de dépôt sont regroupées et distinctes des actions de chaque paiement', async () => {
+  records = [records[0], { ...records[1], bankDeposited: true }];
+  show();
+  const table = await screen.findByRole('table');
+  const actions = screen.getByRole('group', { name: 'Actions de dépôt' });
+  expect(
+    within(actions)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Déposer', 'Annuler les dépôts', 'Historique des dépôts']);
+  const [, pending, deposited] = within(table).getAllByRole('row');
+  expect(within(pending).getByRole('checkbox')).toBeEnabled();
+  const remove = within(pending).getByRole('button', { name: /Supprimer le paiement/ });
+  const cancel = within(deposited).getByRole('button', { name: 'Annuler le dépôt' });
+  expect(remove).toBeEnabled();
+  expect(cancel).toBeEnabled();
+  expect(remove).toHaveClass('btn-outline-danger');
+  expect(cancel).toHaveClass('btn-outline-warning');
+  const check = within(deposited).getByRole('img', { name: 'Paiement déposé' });
+  for (const control of [remove, cancel, check]) {
+    const icon = control.querySelector('svg');
+    expect(icon).toHaveAttribute('width', '20');
+    expect(icon).toHaveAttribute('height', '20');
+  }
+});
+
 test('colonne Dépôt : statuts sans bouton, y compris avec le droit de dépôt', async () => {
   records = [records[0], { ...records[1], bankDeposited: true }, records[2], records[3]];
   show();
@@ -280,6 +315,11 @@ test('Déposer ouvre le bordereau ; impression, coche verte puis annulation remp
   const cancel = within(table).getAllByRole('button', { name: 'Annuler le dépôt' })[0];
   expect(cancel.querySelector('svg')).not.toBeNull();
   fireEvent.click(cancel);
+  const dialog = screen.getByRole('dialog', { name: 'Annuler le dépôt de ce paiement ?' });
+  expect(dialog).toHaveTextContent('Patient 0 Fictif');
+  expect(dialog).not.toHaveTextContent('Patient 4 Fictif');
+  expect(mocks.patch).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
   await waitFor(() =>
     expect(within(screen.getByRole('table')).getAllByRole('checkbox')).toHaveLength(1),
   );

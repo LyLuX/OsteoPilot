@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { api } from '../api/client.js';
 import { ConfirmDialog, useTask } from '../components/shared.jsx';
-import { formatMoney, paymentMethods } from './money.js';
+import { formatMoney } from './money.js';
+import PaymentConfirmationDetails from './PaymentConfirmationDetails.jsx';
 export default function PaymentDeleteControl({
   payment,
   canDelete,
@@ -29,8 +30,8 @@ export default function PaymentDeleteControl({
         disabled={task.busy || disabled}
       >
         <svg
-          width="18"
-          height="18"
+          width="20"
+          height="20"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -84,15 +85,7 @@ export default function PaymentDeleteControl({
             }
           }}
         >
-          {formatMoney(payment.amountCents)} ·{' '}
-          {paymentMethods.find((method) => method.code === payment.method)?.label} ·{' '}
-          {payment.date.split('-').reverse().join('/')}
-          {payment.patient && (
-            <>
-              {' '}
-              · {payment.patient.lastName} {payment.patient.firstName}
-            </>
-          )}
+          <PaymentConfirmationDetails payment={payment} />
           <br />
           Cette suppression est définitive. Le paiement sera retiré des totaux et de la fiche
           patient.

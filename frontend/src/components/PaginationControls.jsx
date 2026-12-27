@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 const ADJACENT_PAGE_COUNT = 1;
 
 /** Builds a compact page range with stable first/last-page access. */
@@ -26,6 +28,7 @@ export default function PaginationControls({
   showPageSummary = true,
   disabled = false,
 }) {
+  const pageSizeId = useId();
   if (!pagination) return null;
 
   const pages = getVisiblePages(pagination.page, pagination.totalPages);
@@ -137,6 +140,7 @@ export default function PaginationControls({
       <label className="pagination-page-size">
         Par page{' '}
         <select
+          id={pageSizeId}
           aria-label="Nombre d’éléments par page"
           className="form-select form-select-sm d-inline-block ms-1 w-auto"
           value={limit}

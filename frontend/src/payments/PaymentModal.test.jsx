@@ -63,7 +63,9 @@ test('tous les patients au-delà du premier lot restent sélectionnables sans pa
   fireEvent.change(screen.getByRole('combobox', { name: 'Tarif *' }), {
     target: { value: tariff.id },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le paiement' }));
+  const save = screen.getByRole('button', { name: 'Enregistrer le paiement' });
+  expect(save.nextElementSibling).toBe(screen.getByRole('button', { name: 'Annuler' }));
+  fireEvent.click(save);
   await waitFor(() =>
     expect(mocks.post).toHaveBeenCalledWith(
       '/payments',

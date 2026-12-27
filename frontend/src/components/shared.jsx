@@ -1,5 +1,5 @@
 import PaginationControls from './PaginationControls.jsx';
-import { useContext, useEffect, useId, useLayoutEffect, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PageHeadingContext } from './PageHeadingContext.js';
 import { apiFieldErrors, FormControl } from './BootstrapForm.jsx';
 import { api, errorMessage } from '../api/client.js';
@@ -189,20 +189,29 @@ export function PageTitle({ eyebrow, title, children }) {
   );
 }
 export function ConfirmDialog({ title, children, onConfirm, onCancel, busy, tone = 'danger' }) {
-  const [node, setNode] = useState(null);
+  const dialog = useRef(null);
+  const cancel = useRef(null);
   useEffect(() => {
-    if (node && !node.open) node.showModal();
-  }, [node]);
+    const node = dialog.current;
+    node.showModal();
+    cancel.current.focus();
+    return () => node.close();
+  }, []);
   return (
-    <dialog ref={setNode} aria-labelledby="confirm-title" onCancel={onCancel}>
+    <dialog ref={dialog} aria-labelledby="confirm-title" onCancel={onCancel}>
       <h2 id="confirm-title">{title}</h2>
       <p>{children}</p>
       <div className="actions">
-        <button className="btn btn-outline-secondary" onClick={onCancel} disabled={busy}>
-          Annuler
-        </button>
         <button className={'btn btn-outline-' + tone} onClick={onConfirm} disabled={busy}>
           Confirmer
+        </button>
+        <button
+          ref={cancel}
+          className="btn btn-outline-secondary"
+          onClick={onCancel}
+          disabled={busy}
+        >
+          Annuler
         </button>
       </div>
     </dialog>

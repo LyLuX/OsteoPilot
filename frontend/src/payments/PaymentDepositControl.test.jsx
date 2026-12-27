@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import PaymentDepositControl from './PaymentDepositControl.jsx';
 import { NotificationProvider } from '../notifications/Notifications.jsx';
@@ -9,13 +9,16 @@ vi.mock('../api/client.js', async (original) => ({
 }));
 const payment = {
   id: '4a9fb270-9222-4e80-bf91-408c00df25a2',
+  date: '2026-11-03',
+  amountCents: 5500,
+  patient: { lastName: 'Patient', firstName: 'Fictif' },
   method: 'cash',
   bankDeposited: false,
   version: 1,
 };
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.patch.mockResolvedValue({ ...payment, bankDeposited: true, version: 2 });
+  mocks.patch.mockResolvedValue({ ...payment, bankDeposited: false, version: 3 });
 });
 const show = (props = {}) =>
   render(
@@ -23,6 +26,22 @@ const show = (props = {}) =>
       <PaymentDepositControl payment={payment} canUpdate={true} onSaved={vi.fn()} {...props} />
     </NotificationProvider>,
   );
+const openConfirmation = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Annuler le dépôt' }));
+  return screen.getByRole('dialog', { name: 'Annuler le dépôt de ce paiement ?' });
+};
+test('fermer la confirmation par le bouton ou Échap conserve le dépôt', () => {
+  const onSaved = vi.fn();
+  show({ payment: { ...payment, bankDeposited: true }, onSaved });
+  const dialog = openConfirmation();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent(openConfirmation(), new Event('cancel', { cancelable: true }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByText('Déposé')).toBeInTheDocument();
+  expect(mocks.patch).not.toHaveBeenCalled();
+  expect(onSaved).not.toHaveBeenCalled();
+});
 test.each(['cash', 'cheque'])(
   'statut %s sans dépôt individuel, annulation jaune avec version',
   async (method) => {
@@ -41,8 +60,18 @@ test.each(['cash', 'cheque'])(
       </NotificationProvider>,
     );
     expect(screen.getByText('Déposé')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Annuler le dépôt' }));
+    const dialog = openConfirmation();
+    expect(dialog).toHaveTextContent('55 €');
+    expect(dialog).toHaveTextContent(method === 'cash' ? 'Espèces' : 'Chèque');
+    expect(dialog).toHaveTextContent('03/11/2026');
+    expect(dialog).toHaveTextContent('Patient Fictif');
+    expect(dialog).toHaveTextContent('À déposer');
+    expect(mocks.patch).not.toHaveBeenCalled();
+    const confirm = within(dialog).getByRole('button', { name: 'Confirmer' });
+    expect(confirm).toHaveClass('btn-outline-warning');
+    fireEvent.click(confirm);
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(mocks.patch).toHaveBeenCalledWith('/payments/' + payment.id + '/bank-deposit', {
       bankDeposited: false,
       version: 2,
@@ -68,20 +97,21 @@ test('échec : statut inchangé et message Bootstrap rouge', async () => {
   });
   const onSaved = vi.fn();
   show({ onSaved, payment: { ...payment, bankDeposited: true, version: 2 } });
-  fireEvent.click(screen.getByRole('button', { name: 'Annuler le dépôt' }));
+  fireEvent.click(within(openConfirmation()).getByRole('button', { name: 'Confirmer' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Dépôt indisponible.');
   expect(screen.getByText('Déposé')).toBeInTheDocument();
   expect(onSaved).not.toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Annuler le dépôt' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Confirmer' })).toBeEnabled();
 });
-test('conflit : actualisation demandée et erreur de concurrence conservée', async () => {
+test.each([404, 409])('erreur %i : fermeture et actualisation demandée', async (status) => {
   mocks.patch.mockRejectedValue({
-    response: { status: 409, data: { error: { message: 'Ce paiement a changé.' } } },
+    response: { status, data: { error: { message: 'Ce paiement a changé.' } } },
   });
   const onSaved = vi.fn();
   show({ onSaved, payment: { ...payment, bankDeposited: true, version: 2 } });
-  fireEvent.click(screen.getByRole('button', { name: 'Annuler le dépôt' }));
+  fireEvent.click(within(openConfirmation()).getByRole('button', { name: 'Confirmer' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Ce paiement a changé.');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(onSaved).toHaveBeenCalledOnce();
 });
 test('requête en cours : commande désactivée et double clic sans doublon', async () => {
@@ -95,11 +125,16 @@ test('requête en cours : commande désactivée et double clic sans doublon', as
   const onSaved = vi.fn();
   show({ onSaved, payment: { ...payment, bankDeposited: true, version: 2 } });
   const button = screen.getByRole('button', { name: 'Annuler le dépôt' });
-  fireEvent.click(button);
-  fireEvent.click(button);
+  const dialog = openConfirmation();
+  const confirm = within(dialog).getByRole('button', { name: 'Confirmer' });
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  expect(confirm).toBeDisabled();
+  expect(within(dialog).getByRole('button', { name: 'Annuler' })).toBeDisabled();
+  expect(fireEvent(dialog, new Event('cancel', { cancelable: true }))).toBe(false);
   expect(button).toBeDisabled();
   expect(mocks.patch).toHaveBeenCalledOnce();
-  await act(async () => resolve({ ...payment, bankDeposited: true, version: 2 }));
+  await act(async () => resolve({ ...payment, bankDeposited: false, version: 3 }));
   expect(onSaved).toHaveBeenCalledOnce();
   expect(button).toBeEnabled();
 });

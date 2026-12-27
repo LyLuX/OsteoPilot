@@ -129,6 +129,7 @@ export default function PaymentDepositsPage() {
               ].map(([method, label]) => (
                 <label key={method} className="payment-selection-option">
                   <input
+                    id={`deposit-method-${method}`}
                     type="checkbox"
                     className="form-check-input"
                     disabled={
@@ -157,7 +158,7 @@ export default function PaymentDepositsPage() {
                 </label>
               ))}
             </div>
-            <div className="payment-selection-actions">
+            <div className="payment-selection-actions" role="group" aria-label="Actions de dépôt">
               {can('payments.deposit') && (
                 <button
                   type="button"
@@ -234,7 +235,7 @@ export default function PaymentDepositsPage() {
             {resource.data.items.length === 0 ? (
               <p className="empty-state">Aucun paiement enregistré.</p>
             ) : (
-              <table className="data-table payment-deposits-table">
+              <table className="data-table payment-deposits-table payment-selection-table">
                 <caption className="visually-hidden">Tous les paiements</caption>
                 <thead>
                   <tr>
@@ -269,8 +270,8 @@ export default function PaymentDepositsPage() {
                             }
                           >
                             <svg
-                              width="22"
-                              height="22"
+                              width="20"
+                              height="20"
                               viewBox="0 0 24 24"
                               fill="none"
                               stroke="currentColor"
@@ -279,12 +280,13 @@ export default function PaymentDepositsPage() {
                               strokeLinejoin="round"
                               aria-hidden="true"
                             >
-                              <path d="m5 12 4 4L19 6" />
+                              <path d="m3 12 6 6L21 6" />
                             </svg>
                           </span>
                         ) : (
                           <label className="payment-selection-option">
                             <input
+                              id={`deposit-payment-${payment.id}`}
                               type="checkbox"
                               className="form-check-input"
                               aria-label={
@@ -325,7 +327,7 @@ export default function PaymentDepositsPage() {
                         )}
                       </td>
                       {(can('payments.delete') || can('payments.deposit.cancel.paiement')) && (
-                        <td data-label="Actions">
+                        <td data-label="Actions" className="payment-actions-column">
                           {['cash', 'cheque'].includes(payment.method) && payment.bankDeposited ? (
                             <PaymentDepositControl
                               payment={payment}

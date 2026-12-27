@@ -2,6 +2,25 @@
 
 ## Non publié
 
+## 0.14.2 - 2026-12-27
+
+- [PATCH] Dans les modales, Annuler se trouve à droite de l’action principale
+  ou en dessous sur petit écran. Les confirmations s’ouvrent avec le focus
+  sur Annuler.
+
+- [PATCH] L’annulation du dépôt d’un seul paiement demande confirmation et
+  rappelle le montant, le moyen de paiement, la date et le patient concerné.
+
+- [PATCH] Les cases de la page Déposer et le sélecteur « Par page » disposent
+  d’identifiants uniques pour éviter l’avertissement du navigateur.
+
+- [PATCH] La page Déposer regroupe les trois boutons de dépôt. Les boutons
+  de suppression et d’annulation de chaque paiement mesurent 35 × 35 px et
+  restent alignés avec la sélection sur mobile.
+
+- [PATCH] Sur mobile, le bouton « Déconnexion » du menu du compte tient sur une
+  ligne au lieu de s’afficher lettre par lettre.
+
 ## 0.14.1 - 2026-12-23
 
 - [PATCH] Axios passe à la version 1.23.0 pour corriger l’échec de l’audit
