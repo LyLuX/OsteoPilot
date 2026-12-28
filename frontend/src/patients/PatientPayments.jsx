@@ -1,3 +1,4 @@
+// @ts-check
 import { useAuth } from '../auth/AuthContext.jsx';
 import { usePagination, useResource, ResourceState, Pagination } from '../components/shared.jsx';
 import { paymentMethods, formatMoney } from '../payments/money.js';

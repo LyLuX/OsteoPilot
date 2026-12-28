@@ -1,6 +1,7 @@
 import globals from 'globals';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
+import { PAGE_SIZES } from './frontend/src/components/pageSizes.js';
 
 export default [
   {
@@ -42,6 +43,15 @@ export default [
       ...reactHooks.configs.recommended.rules,
       'react/prop-types': 'off',
       'react-hooks/exhaustive-deps': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'CallExpression[callee.name="usePagination"] > :matches(Literal, UnaryExpression[operator="-"]).arguments' +
+            PAGE_SIZES.map((size) => `:not([value=type(number)][value=${size}])`).join(''),
+          message: `usePagination attend une taille de page parmi ${PAGE_SIZES.join(', ')}.`,
+        },
+      ],
     },
   },
   {

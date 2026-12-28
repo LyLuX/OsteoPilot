@@ -4,6 +4,7 @@ import { PageTitle } from '../components/shared.jsx';
 import { vi, test, expect } from 'vitest';
 import AppLayout from './AppLayout.jsx';
 import { NotificationProvider } from '../notifications/Notifications.jsx';
+import metadata from '../../package.json';
 vi.mock('../auth/AuthContext.jsx', () => ({
   useAuth: () => ({
     user: { firstName: 'Compte', lastName: 'Fictif' },
@@ -33,15 +34,34 @@ test('navigation filtre les droits ; menu mobile accessible', async () => {
   expect(await screen.findByRole('dialog', { name: 'Navigation principale' })).toBeInTheDocument();
 });
 
+test('version sous Déconnexion sur mobile et en pied de page sur ordinateur', () => {
+  render(
+    <MemoryRouter>
+      <AppLayout />
+    </MemoryRouter>,
+  );
+  const version = `OstéoPilot · v${metadata.version}`;
+  const footer = screen.getByRole('contentinfo');
+  expect(footer).toHaveClass('d-none', 'd-lg-block');
+  expect(footer).toHaveTextContent(version);
+  fireEvent.click(screen.getByTitle('Mon compte et déconnexion'));
+  const logout = screen.getByRole('button', { name: 'Déconnexion' });
+  expect(logout.nextElementSibling).toHaveClass('d-lg-none');
+  expect(logout.nextElementSibling).toHaveTextContent(version);
+});
+
 test('un clic hors du menu du compte le ferme sans bloquer la cible', async () => {
   render(
     <MemoryRouter>
       <AppLayout />
     </MemoryRouter>,
   );
-  const summary = screen.getByText('Mon compte').closest('summary');
+  const summary = screen.getByTitle('Mon compte et déconnexion');
   const account = summary.closest('details');
-  fireEvent.click(summary);
+  const chevron = summary.querySelector('.nav-chevron');
+  expect(chevron).not.toHaveClass('d-none');
+  expect(chevron).toHaveAttribute('aria-hidden', 'true');
+  fireEvent.click(chevron);
   expect(account.open).toBe(true);
   fireEvent.click(screen.getByRole('main'));
   expect(account.open).toBe(false);
@@ -52,6 +72,28 @@ test('un clic hors du menu du compte le ferme sans bloquer la cible', async () =
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });
 
+test('le menu du compte se ferme avec Échap ou quand le focus en sort', () => {
+  render(
+    <MemoryRouter>
+      <AppLayout />
+    </MemoryRouter>,
+  );
+  const summary = screen.getByTitle('Mon compte et déconnexion');
+  const account = summary.closest('details');
+  summary.focus();
+  fireEvent.click(summary);
+  const logout = within(account).getByRole('button', { name: 'Déconnexion' });
+  logout.focus();
+  expect(account.open).toBe(true);
+  fireEvent.keyDown(logout, { key: 'Escape' });
+  expect(account.open).toBe(false);
+  expect(summary).toHaveFocus();
+  fireEvent.click(summary);
+  logout.focus();
+  screen.getByRole('main').focus();
+  expect(account.open).toBe(false);
+});
+
 test('déconnexion réussie : bouton et notification rouges sans titre d’état', async () => {
   render(
     <NotificationProvider>
@@ -60,7 +102,7 @@ test('déconnexion réussie : bouton et notification rouges sans titre d’état
       </MemoryRouter>
     </NotificationProvider>,
   );
-  fireEvent.click(screen.getByText('Mon compte').closest('summary'));
+  fireEvent.click(screen.getByTitle('Mon compte et déconnexion'));
   const button = screen.getByRole('button', { name: 'Déconnexion' });
   expect(button).toHaveClass('btn-outline-danger');
   fireEvent.click(button);
@@ -128,7 +170,7 @@ test('les sections dépliées restent ouvertes au clic interne et se ferment au 
   fireEvent.click(summary);
   fireEvent.click(screen.getByText('Identifiant'));
   expect(summary.closest('details').open).toBe(true);
-  fireEvent.click(screen.getByText('Mon compte').closest('summary'));
+  fireEvent.click(screen.getByTitle('Mon compte et déconnexion'));
   expect(summary.closest('details').open).toBe(false);
 });
 

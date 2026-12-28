@@ -12,7 +12,7 @@ export default function FilterPanel({
   keepSearchVisible = false,
   ariaLabel = 'Recherche et filtres',
   errors = {},
-  actions,
+  actions = null,
 }) {
   const idPrefix = useId();
   const fieldsId = `${idPrefix}-fields`;

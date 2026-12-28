@@ -1,3 +1,4 @@
+// @ts-check
 import BootstrapForm from '../components/BootstrapForm.jsx';
 import { useState } from 'react';
 import { api } from '../api/client.js';

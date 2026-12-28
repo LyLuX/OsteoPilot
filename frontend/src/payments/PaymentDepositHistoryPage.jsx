@@ -1,3 +1,4 @@
+// @ts-check
 import { useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import {

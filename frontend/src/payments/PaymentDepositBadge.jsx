@@ -1,4 +1,4 @@
-export default function PaymentDepositBadge({ payment, id }) {
+export default function PaymentDepositBadge({ payment, id = undefined }) {
   const onAccount = payment.method === 'transfer';
   if (!onAccount && !['cash', 'cheque'].includes(payment.method)) return null;
   const deposited = onAccount || payment.bankDeposited === true;

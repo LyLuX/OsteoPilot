@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { PAGE_SIZES } from './pageSizes.js';
 
 const ADJACENT_PAGE_COUNT = 1;
 
@@ -147,9 +148,11 @@ export default function PaginationControls({
           disabled={disabled}
           onChange={(event) => onLimitChange(Number(event.target.value))}
         >
-          <option value="5">5</option>
-          <option value="10">10</option>
-          <option value="25">25</option>
+          {PAGE_SIZES.map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
         </select>
       </label>
     </div>

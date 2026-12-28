@@ -73,11 +73,11 @@ export function FormFeedback({ name, id: suppliedId }) {
 export function FormControl({
   as: Tag = 'input',
   name,
-  id: suppliedId,
+  id: suppliedId = undefined,
   className = '',
-  'aria-describedby': describedBy,
-  error: directError,
-  feedbackId: sharedFeedbackId,
+  'aria-describedby': describedBy = undefined,
+  error: directError = undefined,
+  feedbackId: sharedFeedbackId = undefined,
   showFeedback = true,
   ...props
 }) {
@@ -117,10 +117,10 @@ function focusFirstError(form, messages) {
 }
 export default function BootstrapForm({
   errors = EMPTY_ERRORS,
-  validate,
-  onSubmit,
-  onChangeCapture,
-  onReset,
+  validate = undefined,
+  onSubmit = undefined,
+  onChangeCapture = undefined,
+  onReset = undefined,
   className = '',
   children,
   ...props

@@ -15,7 +15,12 @@ const months = Array.from({ length: 12 }, (_, month) =>
 );
 
 /** Floating calendar with native date validation and viewport-aware placement. */
-export default function DatePicker({ label = 'Date', onChange, onNavigate, ...props }) {
+export default function DatePicker({
+  label = 'Date',
+  onChange = undefined,
+  onNavigate = undefined,
+  ...props
+}) {
   const calendarId = useId();
   const inputRef = useRef(null);
   const triggerRef = useRef(null);

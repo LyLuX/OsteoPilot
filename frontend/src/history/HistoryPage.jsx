@@ -1,3 +1,4 @@
+// @ts-check
 import BootstrapForm from '../components/BootstrapForm.jsx';
 import FilterPanel from '../components/FilterPanel.jsx';
 import { useState } from 'react';

@@ -21,11 +21,13 @@ export default function PatientDetailPage() {
   const [confirm, setConfirm] = useState(false);
   const task = useTask();
   const p = resource.current && !resource.loading && !resource.error ? resource.data : null;
+  const canEdit = can('patients.update');
+  const canArchive = can('patients.archive') && !p?.archived;
   const activeTab = tab === 'payments' && can('payments.read') ? 'payments' : 'information';
   return (
     <>
       <PageTitle eyebrow="Gestion patientèle" title="Fiche patient">
-        <Link className="btn btn-outline-secondary" to="/patients">
+        <Link className="btn btn-outline-secondary patient-back" to="/patients">
           ← Patientèle
         </Link>
       </PageTitle>
@@ -33,26 +35,34 @@ export default function PatientDetailPage() {
         <ResourceState resource={resource} />
         {p && (
           <>
-            <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2">
-              <h2 className="mb-0 mw-100 text-break">
-                {p.lastName} {p.firstName}
-              </h2>
-              <div className="actions mt-0 ms-auto justify-content-end">
-                {can('patients.update') && (
-                  <Link className="btn btn-outline-warning" to={'/patients/' + id + '/edit'}>
-                    Modifier
-                  </Link>
-                )}
-                {can('patients.archive') && !p.archived && (
-                  <button className="btn btn-outline-danger" onClick={() => setConfirm(true)}>
-                    Archiver
-                  </button>
-                )}
+            <div className="patient-header">
+              <div className="patient-identity">
+                <h2 className="mb-0 text-break">
+                  {p.lastName} {p.firstName}
+                </h2>
+                <span className={'status-badge' + (p.archived ? ' inactive' : '')}>
+                  {p.archived ? 'Archivé' : 'Actif'}
+                </span>
               </div>
+              {(canEdit || canArchive) && (
+                <div
+                  className="patient-actions"
+                  role="group"
+                  aria-label="Actions de la fiche patient"
+                >
+                  {canEdit && (
+                    <Link className="btn btn-outline-warning" to={'/patients/' + id + '/edit'}>
+                      Modifier
+                    </Link>
+                  )}
+                  {canArchive && (
+                    <button className="btn btn-outline-danger" onClick={() => setConfirm(true)}>
+                      Archiver
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
-            <span className={'status-badge' + (p.archived ? ' inactive' : '')}>
-              {p.archived ? 'Archivé' : 'Actif'}
-            </span>
             <DetailTabs
               id={tabId}
               tabs={[

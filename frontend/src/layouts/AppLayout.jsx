@@ -8,6 +8,7 @@ import { useTask } from '../components/shared.jsx';
 import metadata from '../../package.json';
 import { PageHeadingContext } from '../components/PageHeadingContext.js';
 const shortcuts = navigation.flatMap((group) => group.items).filter((item) => item.shortcut);
+const versionLabel = `OstéoPilot · v${metadata.version}`;
 function BrandIdentity() {
   return (
     <span className="d-inline-flex align-items-center gap-2">
@@ -130,8 +131,20 @@ export default function AppLayout({ now = new Date() }) {
             </span>
             <time>{date}</time>
           </span>
-          <details className="account">
-            <summary className="d-flex align-items-center gap-2">
+          <details
+            className="account"
+            onKeyDown={(event) => {
+              const account = event.currentTarget;
+              if (event.key !== 'Escape' || !account.open) return;
+              account.open = false;
+              account.querySelector('summary').focus();
+            }}
+            onBlur={({ currentTarget, relatedTarget }) => {
+              if (relatedTarget && !currentTarget.contains(relatedTarget))
+                currentTarget.open = false;
+            }}
+          >
+            <summary className="d-flex align-items-center gap-2" title="Mon compte et déconnexion">
               <span className="avatar d-grid rounded-circle tone-success" aria-hidden="true">
                 {auth.user.firstName.slice(0, 1)}
                 {auth.user.lastName.slice(0, 1)}
@@ -139,16 +152,21 @@ export default function AppLayout({ now = new Date() }) {
               <span className="d-none d-lg-inline text-break">
                 {auth.user.firstName} {auth.user.lastName}
               </span>
-              <span aria-hidden="true" className="nav-chevron ms-auto d-none d-lg-block" />
-              <span className="visually-hidden">Mon compte</span>
+              <span aria-hidden="true" className="nav-chevron ms-auto" />
+              <span className="visually-hidden">Mon compte et déconnexion</span>
             </summary>
-            <button
-              className="btn btn-outline-danger"
-              disabled={task.busy}
-              onClick={() => task.run(auth.logout, 'Vous êtes déconnecté.', 'danger')}
-            >
-              Déconnexion
-            </button>
+            <div className="account-dropdown">
+              <button
+                type="button"
+                className="btn btn-outline-danger"
+                disabled={task.busy}
+                onClick={() => task.run(auth.logout, 'Vous êtes déconnecté.', 'danger')}
+              >
+                <NavIcon path="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5" />
+                Déconnexion
+              </button>
+              <small className="account-version d-lg-none">{versionLabel}</small>
+            </div>
           </details>
         </header>
         <main className="flex-grow-1" id="main-content" tabIndex={-1}>
@@ -156,7 +174,7 @@ export default function AppLayout({ now = new Date() }) {
             <Outlet />
           </PageHeadingContext.Provider>
         </main>
-        <footer>OstéoPilot · v{metadata.version}</footer>
+        <footer className="d-none d-lg-block">{versionLabel}</footer>
       </div>
     </div>
   );

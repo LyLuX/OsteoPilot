@@ -1,8 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import PaginationControls, { getVisiblePages } from './PaginationControls.jsx';
+import { usePagination } from './shared.jsx';
 
 afterEach(cleanup);
 
@@ -22,6 +23,31 @@ const renderPagination = (pagination, properties = {}) => {
 };
 
 describe('PaginationControls', () => {
+  it('propose les tailles acceptées par le hook et conserve 25 par défaut', () => {
+    const { result } = renderHook(() => usePagination());
+    expect(result.current.limit).toBe(25);
+    renderPagination({ page: 1, totalPages: 1, total: 1 });
+    const sizes = screen.getAllByRole('option').map((option) => Number(option.value));
+    expect(sizes).toEqual([5, 10, 25]);
+    for (const size of sizes) {
+      expect(renderHook(() => usePagination(size)).result.current.limit).toBe(size);
+    }
+  });
+
+  it.each([6, 12, -1, '5'])('refuse la taille calculée invalide %s', (size) => {
+    expect(() => renderHook(() => usePagination(size))).toThrow(/usePagination.*5, 10, 25/);
+  });
+
+  it('conserve une pagination utilisable en production si une valeur calculée est invalide', () => {
+    vi.stubEnv('PROD', true);
+    try {
+      const size = 12;
+      expect(renderHook(() => usePagination(size)).result.current.limit).toBe(25);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('keeps one adjacent page, the boundaries and gaps around a middle page', () => {
     expect(getVisiblePages(15, 50)).toEqual([1, 'previous-gap', 14, 15, 16, 'next-gap', 50]);
 

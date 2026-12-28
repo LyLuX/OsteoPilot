@@ -62,6 +62,29 @@ function show() {
     </NotificationProvider>,
   );
 }
+test('fiche active : identité et statut réunis, actions regroupées dans leur ordre de navigation', async () => {
+  mocks.can.mockReturnValue(true);
+  show();
+  const name = await screen.findByRole('heading', { name: 'Exemple Fictif' });
+  expect(name.parentElement).toContainElement(screen.getByText('Actif'));
+  const actions = screen.getByRole('group', { name: 'Actions de la fiche patient' });
+  expect(name.parentElement.nextElementSibling).toBe(actions);
+  const edit = within(actions).getByRole('link', { name: 'Modifier' });
+  expect(edit).toHaveAttribute('href', '/patients/patient-fictif/edit');
+  expect(edit.nextElementSibling).toBe(within(actions).getByRole('button', { name: 'Archiver' }));
+  fireEvent.click(edit.nextElementSibling);
+  expect(screen.getByRole('dialog', { name: 'Archiver ce patient ?' })).toBeVisible();
+});
+
+test('fiche archivée : seule la modification reste disponible', async () => {
+  mocks.can.mockReturnValue(true);
+  mocks.get.mockResolvedValueOnce({ ...patient, archived: true });
+  show();
+  await screen.findByText('Archivé');
+  expect(screen.getByRole('link', { name: 'Modifier' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Archiver' })).not.toBeInTheDocument();
+});
+
 test('onglets : informations initiales, navigation clavier et chargement différé des paiements', async () => {
   show();
   const information = await screen.findByRole('tab', { name: 'Informations' });
@@ -91,6 +114,9 @@ test('droit de lecture absent : onglet et requête de paiements absents', async 
   mocks.can.mockImplementation((permission) => permission === 'patients.read');
   show();
   await screen.findByRole('tab', { name: 'Informations' });
+  expect(
+    screen.queryByRole('group', { name: 'Actions de la fiche patient' }),
+  ).not.toBeInTheDocument();
   expect(screen.queryByRole('tab', { name: 'Paiements' })).not.toBeInTheDocument();
   expect(mocks.get).not.toHaveBeenCalledWith(
     expect.stringContaining('/payments'),

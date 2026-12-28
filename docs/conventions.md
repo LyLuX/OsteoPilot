@@ -161,6 +161,14 @@ avec audit dans le même commit et permissions payments.read/payments.create.
 Utiliser PaginationControls (repris de GreenDesk), via Pagination et usePagination
 dans shared.jsx, pour toute pagination. Transmettre limit à la requête backend ;
 proposer 5, 10 ou 25 éléments et revenir à la page 1 à chaque changement de taille.
+La constante PAGE_SIZES de frontend/src/components/pageSizes.js définit les choix
+du sélecteur, le type JSDoc PageSize et les limites initiales acceptées par
+usePagination. ESLint signale les valeurs littérales hors liste. Le hook vérifie
+aussi les valeurs calculées à l’initialisation. Une taille invalide déclenche
+une erreur en développement et en test. En production, la pagination utilise
+alors la valeur par défaut de 25 éléments.
+Placer `// @ts-check` en tête des fichiers qui appellent `usePagination` pour
+que VS Code signale les arguments incompatibles directement dans le code.
 Désactiver les commandes pendant un chargement ou une opération concurrente. La
 pagination doit tenir sur une seule ligne dans la largeur de son panneau, sans
 défilement horizontal. Utiliser des chevrons pour Précédent et Suivant, avec
@@ -180,8 +188,12 @@ ne doit pas être le seul moyen de reconnaître un type de paiement.
 Le mois reste la vue initiale. La semaine commence le lundi et utilise le numéro
 ISO, avec son année ISO aux changements d’année. La vue annuelle présente douze
 cumuls mensuels. Les changements de vue ou de période synchronisent le panneau de paiements avec
-la case sélectionnée : un jour en semaine/mois et un mois en année. Masquer les
-anciens montants et listes dès que la requête change, jusqu’à sa réponse.
+la case sélectionnée, un jour en semaine/mois et un mois en année. Pendant
+200 ms au maximum, le panneau précédent reste affiché avec sa propre date et
+sa pagination désactivée. Actualiser ensemble la date, le total, le compteur
+et la liste, sans fondu si la réponse est rapide. Au-delà de ce délai,
+remplacer les données en attente par des lignes temporaires. Ne jamais associer
+des paiements à une autre date que celle du panneau.
 Le sélecteur de date des vues Semaine et Mois conserve la vue active.
 « Afficher ce mois » sélectionne le premier jour du mois choisi.
 Les lectures acceptent un jour seul ou un intervalle inclusif borné à 366 jours.

@@ -2,6 +2,26 @@
 
 ## Non publié
 
+## 0.14.3 - 2026-12-28
+
+- [PATCH] Sur mobile, la fiche patient affiche le statut à côté du nom,
+  regroupe Modifier et Archiver sur une ligne et répartit les onglets
+  sur toute la largeur.
+
+- [PATCH] La patientèle affiche cinq patients par page par défaut. VS Code
+  et ESLint signalent les tailles de page absentes du sélecteur « Par page ».
+
+- [PATCH] Dans les vues Semaine, Mois et Année, le panneau des paiements
+  s’actualise d’un seul coup sur connexion rapide. Après 200 ms d’attente,
+  il conserve sa hauteur et affiche des lignes temporaires, puis les données
+  apparaissent avec un fondu de 150 ms.
+
+- [PATCH] Sur mobile, la version d’OstéoPilot apparaît sous Déconnexion dans
+  le menu du compte. Le pied de page reste visible sur ordinateur.
+
+- [PATCH] Sur mobile, le menu du compte se déroule sous l’avatar sans déplacer
+  l’en-tête. Un chevron signale son ouverture et Échap le referme.
+
 ## 0.14.2 - 2026-12-27
 
 - [PATCH] Dans les modales, Annuler se trouve à droite de l’action principale

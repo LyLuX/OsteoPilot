@@ -1,3 +1,4 @@
+// @ts-check
 import FilterPanel from '../components/FilterPanel.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,7 +18,7 @@ export default function PatientsPage() {
   const { can } = useAuth();
   const task = useTask();
   const [selected, setSelected] = useState(null);
-  const { page, setPage, limit, setLimit } = usePagination(25);
+  const { page, setPage, limit, setLimit } = usePagination(5);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [archived, setArchived] = useState('all');

@@ -1,3 +1,4 @@
+// @ts-check
 import BootstrapForm, { FormControl, FormFeedback } from '../components/BootstrapForm.jsx';
 import { useState } from 'react';
 import { api } from '../api/client.js';
@@ -13,6 +14,11 @@ import {
   useTask,
 } from '../components/shared.jsx';
 const blank = { firstName: '', lastName: '', email: '', password: '', active: true, roleIds: [] };
+/**
+ * @param {{ key?: string, selected: (typeof blank & { id: string }) | null,
+ *   roles: { id: string, name: string, system: boolean }[],
+ *   onSaved: () => void, onCancel: () => void }} props
+ */
 function UserEditor({ selected, roles, onSaved, onCancel }) {
   const task = useTask();
   const [values, setValues] = useState(selected ? { ...blank, ...selected, password: '' } : blank);

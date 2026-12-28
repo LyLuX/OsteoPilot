@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from 'react';
+// @ts-check
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import {
   PageTitle,
@@ -61,6 +62,71 @@ function PaymentTotals({ totals, methods, available, id }) {
     </span>
   );
 }
+function usePaymentPanel({ pending, date, singleDay, total, data }) {
+  const [previous, setPrevious] = useState(null);
+  const [phase, setPhase] = useState('ready');
+  // Garder ensemble la date, le total et les lignes du dernier résultat complet.
+  useLayoutEffect(() => {
+    if (!pending) setPrevious(data ? { date, singleDay, total, data } : null);
+  }, [pending, date, singleDay, total, data]);
+  useLayoutEffect(() => {
+    if (!pending) {
+      setPhase((current) => (current === 'slow' ? 'fade' : 'ready'));
+      return;
+    }
+    setPhase('waiting');
+    const timer = setTimeout(() => setPhase('slow'), 200);
+    return () => clearTimeout(timer);
+  }, [pending]);
+  const hold = pending && phase !== 'slow' && previous !== null;
+  return {
+    ...(hold ? previous : { date, singleDay, total, data }),
+    slow: pending && phase === 'slow',
+    fade: !pending && phase === 'fade',
+  };
+}
+
+function PaymentPlaceholder({ rows = 0 }) {
+  if (!rows) return <span className="payment-placeholder" aria-hidden="true" />;
+  return (
+    <div className="payment-placeholder-list" role="status">
+      <span className="visually-hidden">Chargement des paiements…</span>
+      {Array.from({ length: rows }, (_, index) => (
+        <div className="payment-placeholder-row" key={index} aria-hidden="true">
+          <span className="payment-placeholder" />
+          <span className="payment-placeholder" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PaymentDetailBody({ resource, pending, slow, children }) {
+  const body = useRef(null);
+  useLayoutEffect(() => {
+    if (pending || resource.error) return;
+    const node = body.current;
+    const measure = () =>
+      node.style.setProperty('--detail-height', node.getBoundingClientRect().height + 'px');
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [pending, resource.error]);
+  return (
+    <div className="payment-detail-body" ref={body} aria-busy={pending}>
+      {slow ? (
+        <PaymentPlaceholder rows={resource.data?.items.length || 1} />
+      ) : resource.error ? (
+        <ResourceState resource={resource} />
+      ) : (
+        <div className="payment-result">{children}</div>
+      )}
+    </div>
+  );
+}
+
 export default function DashboardPage(props) {
   const settings = useResource('/settings/calendar');
   if (settings.loading || settings.error || !settings.data)
@@ -98,16 +164,12 @@ function DashboardCalendar({ now, defaultView }) {
     { from: dateKey(period.from), to: dateKey(period.to) },
     canReadPayments,
   );
-  const singleDay = view !== 'year';
-  const detailTo = singleDay
-    ? selected
-    : new Date(selected.getFullYear(), selected.getMonth() + 1, 0);
+  const byDay = view !== 'year';
+  const detailTo = byDay ? selected : new Date(selected.getFullYear(), selected.getMonth() + 1, 0);
   const payments = useResource(
     '/payments',
     {
-      ...(singleDay
-        ? { date: dateKey(selected) }
-        : { from: dateKey(selected), to: dateKey(detailTo) }),
+      ...(byDay ? { date: dateKey(selected) } : { from: dateKey(selected), to: dateKey(detailTo) }),
       page,
       limit,
     },
@@ -119,9 +181,10 @@ function DashboardCalendar({ now, defaultView }) {
     !summary.loading &&
     !summary.error &&
     Boolean(summary.data);
-  const methods = summaryAvailable
-    ? paymentMethods.filter((method) => summary.data.acceptedMethods.includes(method.code))
-    : [];
+  const methods =
+    canReadPayments && summary.data
+      ? paymentMethods.filter((method) => summary.data.acceptedMethods.includes(method.code))
+      : [];
   const week = isoWeek(selected);
   const periodTitle =
     view === 'year'
@@ -129,14 +192,21 @@ function DashboardCalendar({ now, defaultView }) {
       : view === 'week'
         ? 'Semaine ' + week.number + ' · ' + week.year
         : monthLabel(selected);
-  const detailTitle = singleDay ? label(selected) : monthLabel(selected);
-  const total = summaryAvailable
-    ? aggregatePayments(summary.data.days, selected, detailTo).totalCents
-    : null;
-  const count =
-    payments.current && !payments.loading && !payments.error
-      ? payments.data?.pagination?.total
-      : null;
+  const paymentsPending =
+    canReadPayments && (payments.loading || (!payments.current && !payments.error));
+  const pending = paymentsPending || (canReadPayments && !summaryAvailable && !summary.error);
+  const panel = usePaymentPanel({
+    pending,
+    date: selected,
+    singleDay: byDay,
+    total: summaryAvailable
+      ? aggregatePayments(summary.data.days, selected, detailTo).totalCents
+      : null,
+    data: canReadPayments && payments.current && !payments.error ? payments.data : null,
+  });
+  const { date, singleDay, total, data } = panel;
+  const detailTitle = singleDay ? label(date) : monthLabel(date);
+  const count = data?.pagination?.total;
   const select = (date, focus = false) => {
     setSelected(date);
     setPage(1);
@@ -304,7 +374,7 @@ function DashboardCalendar({ now, defaultView }) {
               ))}
             </div>
           )}
-          {canReadPayments && <ResourceState resource={summary} />}
+          {canReadPayments && summary.error && <ResourceState resource={summary} />}
           <div
             className={'calendar-days calendar-days--' + view}
             role="group"
@@ -379,7 +449,7 @@ function DashboardCalendar({ now, defaultView }) {
             )}
           </div>
         </Panel>
-        <div className="quiet-panel">
+        <div className="quiet-panel" data-fade={panel.fade}>
           <section className="payment-summary">
             <h3>{detailTitle}</h3>
             {canReadPayments && (
@@ -389,18 +459,28 @@ function DashboardCalendar({ now, defaultView }) {
                 </p>
                 <p aria-hidden="true" className="payment-day-total">
                   {total === null
-                    ? '…'
+                    ? summary.error
+                      ? '—'
+                      : panel.slow && <PaymentPlaceholder />
                     : (total / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}
                 </p>
-                {count != null && (
-                  <span>
-                    {count} paiement{count > 1 ? 's' : ''}
-                  </span>
-                )}
+                <span className="payment-count" aria-busy={paymentsPending}>
+                  {panel.slow && paymentsPending ? (
+                    <PaymentPlaceholder />
+                  ) : (
+                    count != null && (
+                      <span className="payment-result">
+                        {count} paiement{count > 1 ? 's' : ''}
+                      </span>
+                    )
+                  )}
+                </span>
                 {!singleDay && (
                   <p className="muted mb-0">
-                    Du {selected.toLocaleDateString('fr-FR')} au{' '}
-                    {detailTo.toLocaleDateString('fr-FR')}
+                    Du {date.toLocaleDateString('fr-FR')} au{' '}
+                    {new Date(date.getFullYear(), date.getMonth() + 1, 0).toLocaleDateString(
+                      'fr-FR',
+                    )}
                   </p>
                 )}
               </>
@@ -410,70 +490,76 @@ function DashboardCalendar({ now, defaultView }) {
             {canReadPayments ? (
               <>
                 <h2>{singleDay ? 'Détail du jour' : 'Détail de la période'}</h2>
-                <ResourceState resource={payments} />
-                {payments.current && !payments.loading && !payments.error && payments.data && (
-                  <>
-                    {payments.data.items.length === 0 ? (
-                      <p className="muted">
-                        {singleDay
-                          ? 'Aucun paiement enregistré pour ce jour.'
-                          : 'Aucun paiement enregistré pour cette période.'}
-                      </p>
-                    ) : (
-                      <ul
-                        className="payment-list list-unstyled mb-0"
-                        aria-label={singleDay ? 'Paiements du jour' : 'Paiements de la période'}
-                      >
-                        {payments.data.items.map((payment) => (
-                          <li
-                            key={payment.id}
-                            className="d-flex align-items-center gap-3 border-bottom"
-                          >
-                            <span aria-hidden="true">
-                              <PaymentMethodIcon method={payment.method} />
-                            </span>
-                            <div className="payment-row-heading">
-                              <div>
-                                <strong>
-                                  {payment.patient?.lastName} {payment.patient?.firstName}
-                                </strong>
-                                <div className="payment-method-line">
-                                  <span className="muted">
-                                    {
-                                      paymentMethods.find(
-                                        (method) => method.code === payment.method,
-                                      )?.label
-                                    }
-                                    {!singleDay &&
-                                      ' · ' + payment.date.split('-').reverse().join('/')}
-                                  </span>
-                                  {['cash', 'cheque'].includes(payment.method) && (
-                                    <PaymentDepositBadge payment={payment} />
-                                  )}
+                <PaymentDetailBody
+                  resource={payments}
+                  pending={paymentsPending}
+                  slow={panel.slow && paymentsPending}
+                >
+                  {data && (
+                    <>
+                      {data.items.length === 0 ? (
+                        <p className="muted">
+                          {singleDay
+                            ? 'Aucun paiement enregistré pour ce jour.'
+                            : 'Aucun paiement enregistré pour cette période.'}
+                        </p>
+                      ) : (
+                        <ul
+                          className="payment-list list-unstyled mb-0"
+                          aria-label={singleDay ? 'Paiements du jour' : 'Paiements de la période'}
+                        >
+                          {data.items.map((payment) => (
+                            <li
+                              key={payment.id}
+                              className="d-flex align-items-center gap-3 border-bottom"
+                            >
+                              <span aria-hidden="true">
+                                <PaymentMethodIcon method={payment.method} />
+                              </span>
+                              <div className="payment-row-heading">
+                                <div>
+                                  <strong>
+                                    {payment.patient?.lastName} {payment.patient?.firstName}
+                                  </strong>
+                                  <div className="payment-method-line">
+                                    <span className="muted">
+                                      {
+                                        paymentMethods.find(
+                                          (method) => method.code === payment.method,
+                                        )?.label
+                                      }
+                                      {!singleDay &&
+                                        ' · ' + payment.date.split('-').reverse().join('/')}
+                                    </span>
+                                    {['cash', 'cheque'].includes(payment.method) && (
+                                      <PaymentDepositBadge payment={payment} />
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="payment-row-actions">
+                                  <strong>{formatMoney(payment.amountCents)}</strong>
                                 </div>
                               </div>
-                              <div className="payment-row-actions">
-                                <strong>{formatMoney(payment.amountCents)}</strong>
-                              </div>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {(payments.data.pagination?.totalPages > 1 || limit !== 5) && (
-                      <Pagination
-                        data={payments.data.pagination}
-                        page={page}
-                        setPage={setPage}
-                        limit={limit}
-                        setLimit={setLimit}
-                        disabled={payments.loading}
-                        itemLabel="paiement(s)"
-                        showPageSummary={false}
-                      />
-                    )}
-                  </>
-                )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {data.pagination &&
+                        (data.pagination.totalPages > 1 || data.pagination.limit !== 5) && (
+                          <Pagination
+                            data={data.pagination}
+                            page={data.pagination.page}
+                            setPage={setPage}
+                            limit={data.pagination.limit}
+                            setLimit={setLimit}
+                            disabled={pending}
+                            itemLabel="paiement(s)"
+                            showPageSummary={false}
+                          />
+                        )}
+                    </>
+                  )}
+                </PaymentDetailBody>
               </>
             ) : (
               <p className="muted">Vous ne disposez pas du droit de consulter les paiements.</p>

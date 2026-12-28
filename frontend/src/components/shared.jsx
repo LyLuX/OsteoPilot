@@ -1,4 +1,5 @@
 import PaginationControls from './PaginationControls.jsx';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from './pageSizes.js';
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PageHeadingContext } from './PageHeadingContext.js';
 import { apiFieldErrors, FormControl } from './BootstrapForm.jsx';
@@ -133,9 +134,18 @@ export function ResourceState({ resource }) {
     </>
   );
 }
-export function usePagination(initialLimit = 25) {
+/** @param {import('./pageSizes.js').PageSize} [initialLimit=25] Nombre d’éléments par page. */
+export function usePagination(initialLimit = DEFAULT_PAGE_SIZE) {
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(initialLimit);
+  const [limit, setLimit] = useState(() => {
+    if (!PAGE_SIZES.includes(initialLimit)) {
+      if (import.meta.env.PROD) return DEFAULT_PAGE_SIZE;
+      throw new RangeError(
+        `usePagination : taille de page invalide (${initialLimit}). Valeurs autorisées : ${PAGE_SIZES.join(', ')}.`,
+      );
+    }
+    return initialLimit;
+  });
   return { page, setPage, limit, setLimit };
 }
 export function Pagination({
@@ -145,7 +155,7 @@ export function Pagination({
   limit,
   setLimit,
   disabled = false,
-  itemLabel,
+  itemLabel = 'résultat(s)',
   showPageSummary = true,
 }) {
   return (
@@ -166,7 +176,7 @@ export function Pagination({
 export function Panel({ children, className = '' }) {
   return <section className={'panel ' + className}>{children}</section>;
 }
-export function PageTitle({ eyebrow, title, children }) {
+export function PageTitle({ eyebrow, title = '', children = null }) {
   const setHeading = useContext(PageHeadingContext);
   useLayoutEffect(() => {
     if (!setHeading) return undefined;

@@ -373,6 +373,106 @@ test('le panneau suit le mois sélectionné au changement de vue sans clic suppl
     screen.getByRole('heading', { name: 'jeudi 1 octobre 2026', level: 3 }),
   ).toBeInTheDocument();
 });
+const transitions = [
+  ['week', 'vendredi 30 octobre 2026'],
+  ['month', 'vendredi 30 octobre 2026'],
+  ['year', 'novembre 2026'],
+];
+
+test.each(transitions)('vue %s : réponse rapide sans écran vide ni fondu', async (view, next) => {
+  defaultView = view;
+  records = [{ id: 'a', date: '2026-10-29', method: 'cash', amountCents: 700 }];
+  const { container } = await show();
+  await screen.findByText('Exemple Fictif');
+  const panel = container.querySelector('.quiet-panel');
+  const previous = panel.textContent;
+  let finish;
+  mocks.get.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByRole('button', { name: next }));
+    act(() => vi.advanceTimersByTime(80));
+    expect(panel.textContent).toBe(previous);
+    expect(panel.querySelector('.payment-placeholder')).toBeNull();
+    await act(async () => finish({ items: [], pagination: { total: 0, totalPages: 1, limit: 5 } }));
+    expect(within(panel).getByRole('heading', { level: 3 })).toHaveTextContent(next);
+    expect(panel).not.toHaveTextContent('Exemple Fictif');
+    expect(panel).toHaveTextContent('0 paiement');
+    act(() => vi.advanceTimersByTime(250));
+    expect(panel).toHaveAttribute('data-fade', 'false');
+    expect(panel.querySelector('.payment-placeholder')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test.each(transitions)(
+  'vue %s : détail stable et indicateurs différés de 200 ms',
+  async (view, next) => {
+    defaultView = view;
+    records = [{ id: 'a', date: '2026-10-29', method: 'cash', amountCents: 700 }];
+    const { container } = await show();
+    await screen.findByText('Exemple Fictif');
+    const detail = container.querySelector('.payment-detail-body');
+    const counter = container.querySelector('.payment-count');
+    const height = detail.style.getPropertyValue('--detail-height');
+    expect(height).toMatch(/^\d+(\.\d+)?px$/);
+    expect(counter).toHaveTextContent('1 paiement');
+    let finish;
+    mocks.get.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.useFakeTimers();
+    try {
+      const target = screen.getByRole('button', { name: next });
+      fireEvent.click(target);
+      expect(target).toHaveAttribute('aria-pressed', 'true');
+      expect(detail).toHaveAttribute('aria-busy', 'true');
+      expect(detail.style.getPropertyValue('--detail-height')).toBe(height);
+      act(() => vi.advanceTimersByTime(199));
+      expect(detail).toHaveTextContent('Exemple Fictif');
+      expect(counter).toHaveTextContent('1 paiement');
+      act(() => vi.advanceTimersByTime(1));
+      expect(detail).not.toHaveTextContent('Exemple Fictif');
+      expect(counter).not.toHaveTextContent('1 paiement');
+      expect(within(detail).getByRole('status')).toHaveTextContent('Chargement des paiements');
+      expect(counter.querySelector('.payment-placeholder')).toBeInTheDocument();
+      await act(async () =>
+        finish({ items: [], pagination: { total: 0, totalPages: 1, limit: 5 } }),
+      );
+      expect(detail.closest('.quiet-panel')).toHaveAttribute('data-fade', 'true');
+      expect(detail).toHaveAttribute('aria-busy', 'false');
+      expect(detail).toHaveTextContent('Aucun paiement enregistré');
+      expect(counter).toHaveTextContent('0 paiement');
+      expect(container.querySelector('.payment-placeholder')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+test('après un échec du détail, Réessayer réaffiche uniquement la journée choisie', async () => {
+  records = [{ id: 'a', date: '2026-10-29', method: 'cash', amountCents: 700 }];
+  const { container } = await show();
+  await screen.findByText('Exemple Fictif');
+  mocks.get.mockRejectedValueOnce(new Error('Indisponible'));
+  fireEvent.click(screen.getByRole('button', { name: 'vendredi 30 octobre 2026' }));
+  const retry = await screen.findByRole('button', { name: 'Réessayer' });
+  expect(screen.queryByText('Exemple Fictif')).not.toBeInTheDocument();
+  expect(container.querySelector('.payment-placeholder')).toBeNull();
+  fireEvent.click(retry);
+  expect(await screen.findByText('0 paiement')).toBeInTheDocument();
+  expect(screen.getByText('Aucun paiement enregistré pour ce jour.')).toBeInTheDocument();
+});
+
 test('chargement lent : aucun ancien total/liste, réponses dépassées ignorées', async () => {
   records = [{ id: 'a', date: '2026-10-29', method: 'cash', amountCents: 700 }];
   const normalGet = mocks.get.getMockImplementation();
@@ -393,9 +493,9 @@ test('chargement lent : aucun ancien total/liste, réponses dépassées ignorée
   await userEvent.click(screen.getByRole('button', { name: 'Année', exact: true }));
   await screen.findByRole('list', { name: 'Paiements de la période' });
   await userEvent.click(screen.getByRole('button', { name: 'Année suivante' }));
-  const panel = screen
-    .getByRole('heading', { name: 'octobre 2027', level: 3 })
-    .closest('.quiet-panel');
+  const panel = (await screen.findByRole('heading', { name: 'octobre 2027', level: 3 })).closest(
+    '.quiet-panel',
+  );
   expect(within(panel).getByText('Total : …')).toBeInTheDocument();
   expect(within(panel).queryByRole('list')).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Année précédente' }));
