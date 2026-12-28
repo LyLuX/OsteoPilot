@@ -235,6 +235,11 @@ test('droits : configuration minimale seule, sans requêtes de paiements ni mont
   expect(
     screen.getByText('Vous ne disposez pas du droit de consulter les paiements.'),
   ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Choisir un jour ou un mois' }));
+  const picker = screen.getByRole('region', { name: 'Choisir un jour ou un mois' });
+  fireEvent.click(within(picker).getByRole('button', { name: 'Mois précédent' }));
+  expect(picker.querySelector('[data-marked]')).toBeNull();
+  expect(within(picker).queryByText('Paiement(s) enregistré(s)')).not.toBeInTheDocument();
   expect(mocks.get.mock.calls).toEqual([['/settings/calendar', {}]]);
 });
 
@@ -715,12 +720,17 @@ test('catalogue indisponible ou vide : enregistrement impossible', async () => {
 test('mobile : semaine compacte, passage au mois et retour à la semaine au clavier', async () => {
   vi.stubGlobal('matchMedia', (query) => ({ matches: query.includes('max-width') }));
   try {
+    records = [
+      { id: 'a', date: '2026-10-29', method: 'cash', amountCents: 5500 },
+      { id: 'b', date: '2026-10-29', method: 'card', amountCents: 4500 },
+    ];
     await show();
     const week = screen.getByRole('group', { name: 'Calendrier hebdomadaire' });
     expect(within(week).getAllByRole('button')).toHaveLength(7);
-    fireEvent.keyDown(within(week).getByRole('button', { name: 'jeudi 29 octobre 2026' }), {
-      key: 'ArrowDown',
-    });
+    const day = within(week).getByRole('button', { name: 'jeudi 29 octobre 2026' });
+    expect(screen.getByRole('switch')).not.toBeChecked();
+    expect(await within(day).findByText('100 €')).toBeVisible();
+    fireEvent.keyDown(day, { key: 'ArrowDown' });
     expect(await screen.findByRole('button', { name: 'jeudi 5 novembre 2026' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -734,6 +744,43 @@ test('mobile : semaine compacte, passage au mois et retour à la semaine au clav
     vi.unstubAllGlobals();
   }
 });
+
+test.each(['week', 'month'])(
+  'sélecteur en vue %s : repères du mois entier et navigation sans changer le panneau',
+  async (mode) => {
+    defaultView = mode;
+    records = [
+      { id: 'a', date: '2026-10-29', method: 'card', amountCents: 5500 },
+      { id: 'b', date: '2026-10-02', method: 'cheque', amountCents: 4500 },
+      { id: 'c', date: '2026-09-10', method: 'cash', amountCents: 5500 },
+    ];
+    await show();
+    const name = 'Choisir un jour ou un mois';
+    const summaries = () => mocks.get.mock.calls.filter(([path]) => path === '/payments/summary');
+    expect(summaries()).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name }));
+    const picker = within(screen.getByRole('region', { name }));
+    const selected = picker.getByRole('button', { name: 'jeudi 29 octobre 2026' });
+    expect(selected).toHaveAttribute('aria-pressed', 'true');
+    expect(picker.getByText('Paiement(s) enregistré(s)')).toBeVisible();
+    expect(selected).toHaveAccessibleDescription('Paiement(s) enregistré(s)');
+    const early = picker.getByRole('button', { name: 'vendredi 2 octobre 2026' });
+    await waitFor(() => expect(early).toHaveAttribute('data-marked'));
+    expect(picker.getByRole('button', { name: 'jeudi 1 octobre 2026' })).not.toHaveAttribute(
+      'data-marked',
+    );
+    expect(summaries()).toHaveLength(mode === 'month' ? 1 : 2);
+    await userEvent.click(picker.getByRole('button', { name: 'Mois précédent' }));
+    expect(summaries().at(-1)[1]).toEqual({ from: '2026-09-01', to: '2026-09-30' });
+    expect(
+      picker.getByRole('button', { name: 'jeudi 10 septembre 2026' }),
+    ).toHaveAccessibleDescription('Paiement(s) enregistré(s)');
+    expect(picker.getByRole('button', { name: 'mardi 29 septembre 2026' })).not.toHaveAttribute(
+      'data-marked',
+    );
+    expect(mocks.get.mock.calls.filter(([path]) => path === '/payments')).toHaveLength(1);
+  },
+);
 
 test.each(['week', 'month'])(
   'accès direct en vue %s : jour précis puis mois, sans quitter la vue',

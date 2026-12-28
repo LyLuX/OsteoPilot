@@ -1,6 +1,6 @@
 # OsteoPilot
 
-OsteoPilot **0.14.3** gère la patientèle d’un cabinet unique : connexion,
+OsteoPilot **0.14.4** gère la patientèle d’un cabinet unique : connexion,
 calendrier mensuel des paiements, coordonnées administratives des patients,
 import/export CSV, utilisateurs, rôles, permissions, paramètres et historique.
 
@@ -341,7 +341,9 @@ Dans les vues Semaine et Mois, l’icône calendrier près du titre permet de
 choisir une année et un mois, puis un jour. « Afficher ce mois » sélectionne
 le 1er sans changer de vue. Sur téléphone, toucher le titre pour changer de vue.
 
-Le calendrier affiche les totaux et permet de déplier les montants par moyen.
+Le calendrier affiche les totaux dans les trois vues, y compris en semaine sur
+mobile. Le détail par moyen de paiement reste facultatif. Dans le sélecteur
+de date du tableau de bord, un point signale chaque jour avec un paiement.
 Le panneau de détail suit la sélection. Utiliser « Ajouter un paiement » pour
 ouvrir la saisie. La modale exige un patient actif, la date civile
 du cabinet, un montant positif (999 999,99 € maximum) et un moyen accepté.

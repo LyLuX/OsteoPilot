@@ -50,6 +50,7 @@ function UserEditor({ selected, roles, onSaved, onCancel }) {
           <Field
             label="Prénom"
             name="firstName"
+            autoComplete="given-name"
             value={values.firstName}
             onChange={change}
             maxLength={100}
@@ -58,6 +59,7 @@ function UserEditor({ selected, roles, onSaved, onCancel }) {
           <Field
             label="Nom"
             name="lastName"
+            autoComplete="family-name"
             value={values.lastName}
             onChange={change}
             maxLength={100}
@@ -67,6 +69,7 @@ function UserEditor({ selected, roles, onSaved, onCancel }) {
             label="Email"
             name="email"
             type="email"
+            autoComplete="username"
             value={values.email}
             onChange={change}
             maxLength={254}

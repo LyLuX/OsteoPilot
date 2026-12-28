@@ -40,6 +40,17 @@ function show() {
   );
 }
 
+test('création dans le titre de la patientèle, sans bouton flottant sur la pagination', async () => {
+  show();
+  const heading = screen.getByRole('heading', { name: 'Patientèle' }).closest('header');
+  const create = within(heading).getByRole('link', { name: 'Créer un patient' });
+  expect(create).toHaveAttribute('href', '/patients/new');
+  expect(create).not.toHaveClass('mobile-action');
+  expect(
+    await screen.findByRole('navigation', { name: 'Navigation entre les pages' }),
+  ).toBeVisible();
+});
+
 test('désactiver puis activer : confirmation, couleur, version et actualisation du bouton', async () => {
   const user = userEvent.setup();
   show();
@@ -90,6 +101,7 @@ test('lecture seule : aucun bouton de statut pour un compte sans droit', async (
   mocks.can.mockImplementation((p) => p === 'patients.read');
   show();
   expect(await screen.findByRole('link', { name: 'Ouvrir' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Créer un patient' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Désactiver|Activer/ })).not.toBeInTheDocument();
 });
 

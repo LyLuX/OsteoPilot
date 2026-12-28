@@ -62,13 +62,16 @@ function show() {
     </NotificationProvider>,
   );
 }
-test('fiche active : identité et statut réunis, actions regroupées dans leur ordre de navigation', async () => {
+test('fiche active : les actions terminent la carte après les coordonnées', async () => {
   mocks.can.mockReturnValue(true);
   show();
   const name = await screen.findByRole('heading', { name: 'Exemple Fictif' });
   expect(name.parentElement).toContainElement(screen.getByText('Actif'));
   const actions = screen.getByRole('group', { name: 'Actions de la fiche patient' });
-  expect(name.parentElement.nextElementSibling).toBe(actions);
+  const tabs = screen.getByRole('tablist');
+  expect(name.parentElement.nextElementSibling).toBe(tabs);
+  expect(tabs.nextElementSibling).toBe(screen.getByRole('tabpanel', { name: 'Informations' }));
+  expect(tabs.closest('section').lastElementChild).toBe(actions);
   const edit = within(actions).getByRole('link', { name: 'Modifier' });
   expect(edit).toHaveAttribute('href', '/patients/patient-fictif/edit');
   expect(edit.nextElementSibling).toBe(within(actions).getByRole('button', { name: 'Archiver' }));
@@ -163,6 +166,9 @@ test('tableau des paiements toujours consultatif, même avec tous les droits', a
   show();
   fireEvent.click(await screen.findByRole('tab', { name: 'Paiements' }));
   const table = await screen.findByRole('table', { name: 'Paiements du patient' });
+  expect(screen.getByRole('tabpanel', { name: 'Paiements' }).nextElementSibling).toBe(
+    screen.getByRole('group', { name: 'Actions de la fiche patient' }),
+  );
   expect(table).toHaveClass('data-table', 'payment-deposits-table');
   expect(
     within(table)

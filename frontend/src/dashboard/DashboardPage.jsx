@@ -32,6 +32,22 @@ const label = (d) =>
   });
 const monthLabel = (d) => d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 const viewNames = { week: 'Semaine', month: 'Mois', year: 'Année' };
+
+function usePaymentMarkers(canRead, period, summary) {
+  const [month, setMonth] = useState(null);
+  const covered = month && dateKey(period.from) <= month.from && dateKey(period.to) >= month.to;
+  const extra = useResource('/payments/summary', month ?? {}, canRead && !!month && !covered);
+  if (!canRead) return undefined;
+  // Les jours déjà visibles restent repérés pendant le chargement du mois complet.
+  const source = !covered && extra.current && extra.data && !extra.error ? extra : summary;
+  const days = source.current && !source.error ? source.data?.days : [];
+  return {
+    onMonthChange: setMonth,
+    dates: new Set(days?.map((day) => day.date)),
+    label: 'Paiement(s) enregistré(s)',
+  };
+}
+
 function PaymentTotals({ totals, methods, available, id }) {
   const historical =
     totals.totalCents - methods.reduce((sum, method) => sum + totals.methods[method.code], 0);
@@ -164,6 +180,7 @@ function DashboardCalendar({ now, defaultView }) {
     { from: dateKey(period.from), to: dateKey(period.to) },
     canReadPayments,
   );
+  const paymentMarkers = usePaymentMarkers(canReadPayments, period, summary);
   const byDay = view !== 'year';
   const detailTo = byDay ? selected : new Date(selected.getFullYear(), selected.getMonth() + 1, 0);
   const payments = useResource(
@@ -316,6 +333,7 @@ function DashboardCalendar({ now, defaultView }) {
                   label="Choisir un jour ou un mois"
                   value={dateKey(selected)}
                   onNavigate={select}
+                  markers={paymentMarkers}
                 />
               )}
             </div>
@@ -429,7 +447,12 @@ function DashboardCalendar({ now, defaultView }) {
           </div>
           {canReadPayments && (
             <label className="check-label form-switch ps-0 text-body-secondary calendar-breakdown">
-              <input type="checkbox" className="form-check-input m-0" role="switch" />
+              <input
+                id={cellPrefix + 'breakdown'}
+                type="checkbox"
+                className="form-check-input m-0"
+                role="switch"
+              />
               Détail par moyen de paiement
             </label>
           )}

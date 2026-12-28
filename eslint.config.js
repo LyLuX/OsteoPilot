@@ -47,6 +47,11 @@ export default [
         'error',
         {
           selector:
+            'JSXOpeningElement[name.name=/^(input|select|textarea)$/]:not(:has(JSXAttribute[name.name=/^(id|name)$/]))',
+          message: 'Chaque champ HTML doit avoir un id ou un name.',
+        },
+        {
+          selector:
             'CallExpression[callee.name="usePagination"] > :matches(Literal, UnaryExpression[operator="-"]).arguments' +
             PAGE_SIZES.map((size) => `:not([value=type(number)][value=${size}])`).join(''),
           message: `usePagination attend une taille de page parmi ${PAGE_SIZES.join(', ')}.`,

@@ -35,33 +35,13 @@ export default function PatientDetailPage() {
         <ResourceState resource={resource} />
         {p && (
           <>
-            <div className="patient-header">
-              <div className="patient-identity">
-                <h2 className="mb-0 text-break">
-                  {p.lastName} {p.firstName}
-                </h2>
-                <span className={'status-badge' + (p.archived ? ' inactive' : '')}>
-                  {p.archived ? 'Archivé' : 'Actif'}
-                </span>
-              </div>
-              {(canEdit || canArchive) && (
-                <div
-                  className="patient-actions"
-                  role="group"
-                  aria-label="Actions de la fiche patient"
-                >
-                  {canEdit && (
-                    <Link className="btn btn-outline-warning" to={'/patients/' + id + '/edit'}>
-                      Modifier
-                    </Link>
-                  )}
-                  {canArchive && (
-                    <button className="btn btn-outline-danger" onClick={() => setConfirm(true)}>
-                      Archiver
-                    </button>
-                  )}
-                </div>
-              )}
+            <div className="patient-identity">
+              <h2 className="mb-0 text-break">
+                {p.lastName} {p.firstName}
+              </h2>
+              <span className={'status-badge' + (p.archived ? ' inactive' : '')}>
+                {p.archived ? 'Archivé' : 'Actif'}
+              </span>
             </div>
             <DetailTabs
               id={tabId}
@@ -98,6 +78,24 @@ export default function PatientDetailPage() {
               >
                 {activeTab === 'payments' && <PatientPayments key={id} id={id} />}
               </div>
+            )}
+            {(canEdit || canArchive) && (
+              <footer
+                className="patient-actions"
+                role="group"
+                aria-label="Actions de la fiche patient"
+              >
+                {canEdit && (
+                  <Link className="btn btn-outline-warning" to={'/patients/' + id + '/edit'}>
+                    Modifier
+                  </Link>
+                )}
+                {canArchive && (
+                  <button className="btn btn-outline-danger" onClick={() => setConfirm(true)}>
+                    Archiver
+                  </button>
+                )}
+              </footer>
             )}
           </>
         )}

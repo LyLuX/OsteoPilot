@@ -2,6 +2,25 @@
 
 ## Non publié
 
+## 0.14.4 - 2026-12-28
+
+- [PATCH] Les champs de formulaire et les contrôles du calendrier et de la
+  patientèle ont un identifiant ou un nom. Les formulaires du cabinet, des rôles
+  et des comptes précisent le comportement de la saisie automatique.
+
+- [PATCH] Sur mobile, le bouton « Créer un patient » rejoint le titre de la
+  patientèle et ne recouvre plus la pagination.
+
+- [PATCH] Dans le sélecteur de date du tableau de bord, un point et la légende
+  « Paiement(s) enregistré(s) » signalent les jours avec un ou plusieurs paiements,
+  y compris lors de la navigation entre les mois.
+
+- [PATCH] Sur mobile, la vue Semaine affiche les totaux journaliers sans avoir
+  à activer le détail par moyen de paiement.
+
+- [PATCH] Sur la fiche patient, les actions Modifier et Archiver sont regroupées
+  en pied de carte, après les coordonnées ou la liste des paiements et sa pagination.
+
 ## 0.14.3 - 2026-12-28
 
 - [PATCH] Sur mobile, la fiche patient affiche le statut à côté du nom,

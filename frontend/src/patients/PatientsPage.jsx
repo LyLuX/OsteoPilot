@@ -44,8 +44,8 @@ export default function PatientsPage() {
     <>
       <PageTitle eyebrow="Gestion patientèle" title="Patientèle">
         {can('patients.create') && (
-          <Link className="btn btn-outline-success mobile-action" to="/patients/new">
-            + Créer un patient
+          <Link className="btn btn-outline-success patient-create" to="/patients/new">
+            <span aria-hidden="true">+ </span>Créer un patient
           </Link>
         )}
       </PageTitle>
@@ -155,6 +155,7 @@ export default function PatientsPage() {
                     <td data-label="Patient">
                       <label className="patient-toggle d-sm-none">
                         <input
+                          id={'patient-details-' + p.id}
                           type="checkbox"
                           className="visually-hidden"
                           aria-label={'Détails de ' + p.lastName + ' ' + p.firstName}

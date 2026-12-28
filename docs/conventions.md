@@ -56,6 +56,10 @@ Alert est réservé aux rapports détaillés persistants, notamment les erreurs 
 Les contrôles natifs restent actifs via leur API de validité, mais les bulles
 navigateur sont remplacées par des messages français Bootstrap (noValidate).
 Conserver required, minLength, maxLength, type et pattern adaptés.
+Donner à chaque input, select et textarea un id unique ou un name. Pour les
+contrôles de navigation internes aux formulaires, privilégier un id seul pour
+ne pas modifier les données envoyées. Préciser autoComplete selon la fonction
+du champ, notamment pour les identifiants, les noms et les coordonnées.
 Les règles de groupes ou de dates utilisent validate(form), sans accès SQL.
 Pour un groupe de cases, utiliser un seul FormFeedback et son identifiant partagé.
 Les erreurs 422 de l’API sont associées aux noms de champs ; la validation serveur

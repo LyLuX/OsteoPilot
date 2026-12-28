@@ -19,6 +19,7 @@ export default function DatePicker({
   label = 'Date',
   onChange = undefined,
   onNavigate = undefined,
+  markers = undefined,
   ...props
 }) {
   const calendarId = useId();
@@ -125,6 +126,14 @@ export default function DatePicker({
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1, 12);
   const offset = (first.getDay() + 6) % 7;
   const days = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
+  const from = toIso(first);
+  const to = toIso(new Date(cursor.getFullYear(), cursor.getMonth(), days, 12));
+  const onMonthChange = markers?.onMonthChange;
+  useLayoutEffect(() => {
+    if (!open || !onMonthChange) return undefined;
+    onMonthChange({ from, to });
+    return () => onMonthChange(null);
+  }, [open, from, to, onMonthChange]);
   const minYear = parseDate(props.min)?.getFullYear() ?? 1900;
   const maxYear =
     parseDate(props.max)?.getFullYear() ??
@@ -149,6 +158,7 @@ export default function DatePicker({
         {!onNavigate && (
           <input
             {...props}
+            id={props.id || calendarId + '-input'}
             ref={inputRef}
             type="date"
             onChange={(event) => {
@@ -218,6 +228,7 @@ export default function DatePicker({
               ‹
             </button>
             <select
+              id={calendarId + '-month'}
               className="form-select"
               ref={monthRef}
               aria-label="Mois"
@@ -235,6 +246,7 @@ export default function DatePicker({
               ))}
             </select>
             <select
+              id={calendarId + '-year'}
               className="form-select"
               aria-label="Année"
               value={cursor.getFullYear()}
@@ -274,11 +286,14 @@ export default function DatePicker({
             {Array.from({ length: days }, (_, index) => {
               const date = new Date(cursor.getFullYear(), cursor.getMonth(), index + 1, 12);
               const iso = toIso(date);
+              const marked = markers?.dates.has(iso);
               return (
                 <button
                   key={iso}
                   type="button"
                   data-date={iso}
+                  data-marked={marked || undefined}
+                  aria-describedby={marked ? calendarId + '-legend' : undefined}
                   className={`date-picker-day ${iso === value ? 'is-selected' : ''}`}
                   disabled={!allowed(iso)}
                   aria-pressed={iso === value}
@@ -320,6 +335,11 @@ export default function DatePicker({
               );
             })}
           </div>
+          {markers && (
+            <p className="date-picker-legend" id={calendarId + '-legend'}>
+              {markers.label}
+            </p>
+          )}
           <div className="date-picker-actions">
             <button
               type="button"

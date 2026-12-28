@@ -112,6 +112,35 @@
   color: var(--surface);
   border-color: var(--brand-forest);
 }
+.date-picker-day[data-marked] {
+  position: relative;
+  font-weight: 700;
+}
+.date-picker-day[data-marked]::after,
+.date-picker-legend::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--brand-forest);
+}
+.date-picker-day[data-marked]::after {
+  position: absolute;
+  bottom: 0.35rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.date-picker-day.is-selected[data-marked]::after {
+  background: currentColor;
+}
+.date-picker-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
 .date-picker-day:disabled {
   color: var(--muted);
   background: transparent;

@@ -77,6 +77,10 @@ test('paramétrage : même présentation Bootstrap pour une adresse invalide', a
     </MemoryRouter>,
   );
   const email = await screen.findByLabelText(/^Email/);
+  expect(screen.getByLabelText(/Nom du cabinet/)).toHaveAttribute('autocomplete', 'organization');
+  expect(screen.getByLabelText('Adresse')).toHaveAttribute('autocomplete', 'street-address');
+  expect(screen.getByLabelText('Téléphone')).toHaveAttribute('autocomplete', 'tel');
+  expect(email).toHaveAttribute('autocomplete', 'email');
   await userEvent.type(email, 'invalide');
   await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
   expect(email).toHaveClass('is-invalid');
@@ -98,6 +102,13 @@ test('utilisateur : sélection de rôle requise avec un seul message de groupe',
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: '+ Créer un utilisateur' }));
   const role = await screen.findByRole('checkbox', { name: 'Lecteur' });
+  expect(screen.getByLabelText(/^Prénom/)).toHaveAttribute('autocomplete', 'given-name');
+  expect(screen.getByLabelText(/^Nom(?:\s|$)/)).toHaveAttribute('autocomplete', 'family-name');
+  expect(screen.getByLabelText(/^Email/)).toHaveAttribute('autocomplete', 'username');
+  expect(screen.getByLabelText(/^Mot de passe initial/)).toHaveAttribute(
+    'autocomplete',
+    'new-password',
+  );
   await user.type(screen.getByLabelText(/^Prénom/), 'Fictif');
   await user.type(screen.getByLabelText(/^Nom(?:\s|$)/), 'Exemple');
   await user.type(screen.getByLabelText(/^Email/), 'test@example.invalid');

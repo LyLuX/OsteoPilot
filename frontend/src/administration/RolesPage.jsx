@@ -57,6 +57,7 @@ export default function RolesPage() {
             <Field
               label="Nom du rôle"
               name="name"
+              autoComplete="off"
               value={name}
               onChange={(_, v) => setName(v)}
               minLength={2}

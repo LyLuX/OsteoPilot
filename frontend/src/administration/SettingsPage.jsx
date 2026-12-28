@@ -40,6 +40,7 @@ function SettingsForm({ settings }) {
           <Field
             label="Nom du cabinet"
             name="name"
+            autoComplete="organization"
             value={values.name}
             onChange={change}
             maxLength={100}
@@ -48,6 +49,7 @@ function SettingsForm({ settings }) {
           <Field
             label="Adresse"
             name="address"
+            autoComplete="street-address"
             value={values.address}
             onChange={change}
             maxLength={300}
@@ -56,6 +58,7 @@ function SettingsForm({ settings }) {
             label="Téléphone"
             name="phone"
             type="tel"
+            autoComplete="tel"
             value={values.phone}
             onChange={change}
             maxLength={30}
@@ -64,6 +67,7 @@ function SettingsForm({ settings }) {
             label="Email"
             name="email"
             type="email"
+            autoComplete="email"
             value={values.email}
             onChange={change}
             maxLength={254}
