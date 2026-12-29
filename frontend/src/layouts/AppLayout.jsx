@@ -100,6 +100,14 @@ export default function AppLayout({ now = new Date() }) {
           aria-label="Accès rapide"
           className="quick-nav d-flex d-lg-none fixed-bottom border-top"
         >
+          <button
+            ref={menu}
+            className="border-0"
+            aria-expanded={open}
+            onClick={() => setOpen(true)}
+          >
+            <NavIcon path="M3 5h18M3 12h18M3 19h18" /> Menu
+          </button>
           {shortcuts.map(
             (item) =>
               auth.can(item.permission) && (
@@ -109,15 +117,6 @@ export default function AppLayout({ now = new Date() }) {
                 </NavLink>
               ),
           )}
-
-          <button
-            ref={menu}
-            className="border-0"
-            aria-expanded={open}
-            onClick={() => setOpen(true)}
-          >
-            <NavIcon path="M3 5h18M3 12h18M3 19h18" /> Menu
-          </button>
         </nav>
         <header className="topbar d-flex flex-wrap align-items-center justify-content-between gap-2">
           <div className="brand d-lg-none">

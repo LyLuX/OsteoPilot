@@ -1,6 +1,6 @@
 # OsteoPilot
 
-OsteoPilot **0.14.4** gère la patientèle d’un cabinet unique : connexion,
+OsteoPilot **0.14.5** gère la patientèle d’un cabinet unique : connexion,
 calendrier mensuel des paiements, coordonnées administratives des patients,
 import/export CSV, utilisateurs, rôles, permissions, paramètres et historique.
 

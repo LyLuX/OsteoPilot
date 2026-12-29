@@ -30,6 +30,7 @@ test('navigation filtre les droits ; menu mobile accessible', async () => {
   ).toHaveAttribute('href', '/dashboard');
   expect(screen.queryByRole('link', { name: 'Patientèle' })).not.toBeInTheDocument();
   const menu = screen.getByRole('button', { name: /Menu/ });
+  expect(screen.getByRole('navigation', { name: 'Accès rapide' }).firstElementChild).toBe(menu);
   menu.click();
   expect(await screen.findByRole('dialog', { name: 'Navigation principale' })).toBeInTheDocument();
 });

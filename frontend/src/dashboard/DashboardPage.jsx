@@ -10,6 +10,7 @@ import {
   useResource,
 } from '../components/shared.jsx';
 import DatePicker from '../components/DatePicker.jsx';
+import CalendarChevron from '../components/CalendarChevron.jsx';
 import PaymentModal from '../payments/PaymentModal.jsx';
 import PaymentDepositBadge from '../payments/PaymentDepositBadge.jsx';
 import PaymentMethodIcon from '../payments/PaymentMethodIcon.jsx';
@@ -360,7 +361,7 @@ function DashboardCalendar({ now, defaultView }) {
                 aria-label={viewNames[view] + (view === 'month' ? ' précédent' : ' précédente')}
                 onClick={() => changePeriod(-1)}
               >
-                ‹
+                <CalendarChevron previous />
               </button>
               <button
                 className="btn btn-outline-secondary"
@@ -377,7 +378,7 @@ function DashboardCalendar({ now, defaultView }) {
                 aria-label={viewNames[view] + (view === 'month' ? ' suivant' : ' suivante')}
                 onClick={() => changePeriod(1)}
               >
-                ›
+                <CalendarChevron />
               </button>
             </div>
           </div>

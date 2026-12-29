@@ -1,6 +1,7 @@
 import useOutsideClick from './useOutsideClick.js';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import calendarPosition from './calendar-position.js';
+import CalendarChevron from './CalendarChevron.jsx';
 import { dateKey, todayInParis } from '../dashboard/calendar.js';
 
 const toIso = (date) =>
@@ -225,7 +226,7 @@ export default function DatePicker({
               disabled={!monthIsAllowed(-1)}
               onClick={() => stepMonth(-1)}
             >
-              ‹
+              <CalendarChevron previous />
             </button>
             <select
               id={calendarId + '-month'}
@@ -268,7 +269,7 @@ export default function DatePicker({
               disabled={!monthIsAllowed(1)}
               onClick={() => stepMonth(1)}
             >
-              ›
+              <CalendarChevron />
             </button>
           </div>
           <p className="visually-hidden" aria-live="polite">

@@ -69,8 +69,9 @@
   align-items: center;
 }
 .date-picker-heading .btn {
-  padding: 0.25rem;
-  font-size: 1.4rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
 }
 .date-picker-heading .form-select {
   min-width: 0;

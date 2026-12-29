@@ -2,6 +2,17 @@
 
 ## Non publié
 
+## 0.14.5 - 2026-12-29
+
+- [PATCH] Sur mobile, le bouton « Menu » passe à gauche et le menu s’ouvre
+  juste au-dessus de la barre d’accès rapide.
+
+- [PATCH] En affichage côte à côte, le calendrier et les paiements restent
+  alignés en haut et chaque carte garde la hauteur de son contenu.
+
+- [PATCH] Les chevrons de navigation sont centrés dans les boutons du calendrier
+  du tableau de bord et du sélecteur de date.
+
 ## 0.14.4 - 2026-12-28
 
 - [PATCH] Les champs de formulaire et les contrôles du calendrier et de la

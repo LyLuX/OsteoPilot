@@ -261,7 +261,11 @@ a {
   min-height: 100dvh;
   padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
 }
+.app-shell {
+  --quick-nav-height: calc(4.125rem + env(safe-area-inset-bottom));
+}
 .quick-nav {
+  min-height: var(--quick-nav-height);
   padding: 0.35rem 0.5rem max(0.35rem, env(safe-area-inset-bottom));
 }
 .quick-nav > * {
@@ -667,9 +671,12 @@ dialog .actions {
   padding: 0 1rem 0 2rem;
 }
 .mobile-menu {
+  inset: auto auto var(--quick-nav-height) 0;
   margin: 0;
-  height: 100dvh;
+  height: calc(100dvh - var(--quick-nav-height));
   max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   max-width: min(330px, calc(100vw - 1.5rem));
   width: 330px;
   border: 0;
@@ -805,8 +812,9 @@ dialog .actions {
   --bs-btn-color: var(--ink);
 }
 .calendar-controls .btn-outline-light {
-  font-size: 1.8rem;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
   --bs-btn-border-color: transparent;
 }
 .calendar-view-switch {
@@ -1147,6 +1155,7 @@ dialog .actions {
 @media (min-width: 1100px) {
   .dashboard-grid {
     grid-template-columns: minmax(0, 1.42fr) minmax(21rem, 1fr);
+    align-items: start;
   }
   .calendar-day {
     min-height: clamp(74px, 9.5vh, 100px);
